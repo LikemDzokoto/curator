@@ -179,14 +179,26 @@ contract MandateConstructorTest is Test {
         assertEq(_deploy(m).mandate().epochLength, 1);
     }
 
-    /// Zero is legitimate for these (no interval, settle at once, no moves) and divides nothing.
+    /// Zero is legitimate for these (no interval, no moves) and divides nothing.
     function test_constructor_acceptsZeroForFieldsThatDivideNothing() public {
         Mandate memory m = MandateFixtures.defaultMandate();
         m.minRebalanceInterval = 0;
-        m.receiptWindow = 0;
         m.maxMoveBpsPerEpoch = 0;
         m.maxTickShift = 0;
         MandateValidation.validate(m);
+    }
+
+    /// Zero would let a receipt settle in the block it opens (steering note 11, ticket 18).
+    function test_constructor_revertsWhenReceiptWindowIsZero() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.receiptWindow = 0;
+        _expectRevertOnDeploy(m, MandateValidation.ZeroReceiptWindow.selector);
+    }
+
+    function test_constructor_acceptsReceiptWindowOfOneSecond() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.receiptWindow = 1;
+        assertEq(_deploy(m).mandate().receiptWindow, 1);
     }
 
     /// Zero would let anyone force passive mode the moment the vault opens (steering note 11).

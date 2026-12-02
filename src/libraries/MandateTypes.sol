@@ -59,6 +59,31 @@ struct Rebalance {
     uint64 deadline;
 }
 
+/// @notice A Decision Receipt (spec 9.2), opened inside the rebalance unlock and settled by ticket 19. Field order is
+/// the spec's, except `settled`, which sits in the first storage word (28 bytes of times and ticks plus the flag) so
+/// the struct packs into 9 words. No value is stored at opening: settlement computes it from `fg*` (fee growth inside
+/// each range right after the move) and `lOld`/`lNew`. For an IDLE move `oldLower == oldUpper == 0`, `lOld == 0` and
+/// `idleOld0/1` hold the idle amounts deployed.
+struct Receipt {
+    uint64 openedAt;
+    uint64 settleAfter; // openedAt + receiptWindow
+    int24 oldLower;
+    int24 oldUpper;
+    int24 newLower;
+    int24 newUpper;
+    bool settled;
+    uint128 lOld; // liquidity removed from the old range (0 for IDLE)
+    uint128 lNew; // liquidity added to the new range
+    uint128 idleOld0;
+    uint128 idleOld1;
+    uint128 left0; // moved tokens that went idle: not placed, not spent on dust
+    uint128 left1;
+    uint256 fgOld0; // getFeeGrowthInside(old range) right after the move
+    uint256 fgOld1;
+    uint256 fgNew0; // getFeeGrowthInside(new range) right after the move
+    uint256 fgNew1;
+}
+
 /// @dev The hook's own mandate view. The public linked libraries run as the hook (DELEGATECALL), so they call
 /// `IMandateView(address(this)).mandate()` to read their limits: one self-call replaces many immutables the hook would
 /// otherwise pass as arguments, which costs the hook more bytes (the 24,576 B limit) than the call costs gas.
