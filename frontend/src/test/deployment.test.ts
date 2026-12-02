@@ -4,7 +4,7 @@ import { loadOverview } from "@/lib/overview";
 import { localAnvil } from "@/lib/chains";
 
 const a = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
-const file = { chainId: 31337, hook: a, poolManager: a, currency0: a, currency1: a, curator: a, poolId: "0xabc", deploymentBlock: 0 };
+const file = { chainId: 31337, hook: a, lens: a, poolManager: a, currency0: a, currency1: a, curator: a, poolId: "0xabc", deploymentBlock: 0 };
 const respond = (status: number, body?: unknown) => (async () => new Response(body === undefined ? null : JSON.stringify(body), { status })) as unknown as typeof fetch;
 
 describe("deployment file", () => {

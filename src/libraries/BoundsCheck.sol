@@ -3,7 +3,8 @@ pragma solidity 0.8.26;
 
 import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
-import {Slot, Rebalance} from "./MandateTypes.sol";
+import {Slot, Rebalance, Mandate, IMandateView} from "./MandateTypes.sol";
+
 
 /// @title BoundsCheck
 /// @notice The static bounds of a Rebalance (spec 6.3 part A): everything that can be decided before the pool is
@@ -43,6 +44,24 @@ library BoundsCheck {
     error MoveBudgetExceeded(uint16 limit, uint256 attempted);
     /// @notice The move has no value (nothing to take from the source, or nav is zero): it would only burn a rebalance.
     error NothingToMove();
+
+    /// @notice `MAX_OPEN_RECEIPTS` of the hook (spec 6.3): a rebalance reverts once this many receipts are open.
+    uint8 internal constant MAX_OPEN_RECEIPTS = 8;
+
+    /// @notice Every static bound of spec 6.3 part A, in order: `checkMove` then `checkRate`, with the limits read from
+    /// the hook's own mandate. Reads state, changes nothing.
+    function check(
+        Slot[4] storage slots,
+        Rebalance calldata r,
+        int24 openTick,
+        uint16 epochRebalances,
+        uint64 lastRebalanceAt,
+        uint16 openReceipts
+    ) public view {
+        Mandate memory m = IMandateView(address(this)).mandate();
+        checkMove(slots, r, m.tickSpacing, m.minWidth, m.maxWidth, m.maxTickShift, openTick);
+        checkRate(epochRebalances, m.maxRebalancesPerEpoch, lastRebalanceAt, m.minRebalanceInterval, openReceipts, MAX_OPEN_RECEIPTS);
+    }
 
     /// @notice Spec 6.3 part A, first four bullets, in the spec's order: slots and share, target slot rule, tick
     /// alignment and usable range, width, then the center-to-center shift (an IDLE source is measured against

@@ -32,6 +32,8 @@ import {SlotOps} from "./libraries/SlotOps.sol";
 import {RebalanceOps} from "./libraries/RebalanceOps.sol";
 import {PassiveOps} from "./libraries/PassiveOps.sol";
 import {TokenOps} from "./libraries/TokenOps.sol";
+import {VaultOps} from "./libraries/VaultOps.sol";
+import {TrackRecord} from "./libraries/TrackRecord.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 
 /// @title MandateHook
@@ -127,6 +129,10 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     /// @notice Fees moved from the positions into idle by a poke (emitted only when something was collected).
     event FeesCollected(uint256 indexed epoch, uint256 fees0, uint256 fees1);
 
+    /// @notice A guarded action recorded a checkpoint (spec 10): NAV per share (1e18 scale) at the block-open price and
+    /// the epoch's largest peak-to-current drop so far, in bps. Emitted by `TrackRecord`.
+    event EpochCheckpoint(uint256 indexed epoch, uint256 navPerShare, uint16 drawdownBps);
+
     /// @notice Emitted when a curator intent passes every check and its nonce is consumed.
     event IntentConsumed(uint64 indexed nonce, bytes32 digest);
 
@@ -162,7 +168,7 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     bool public needsRedeploy;
 
     /// @notice A rebalance reverts `TooManyOpenReceipts` once this many receipts are open (also a churn cap).
-    uint8 public constant MAX_OPEN_RECEIPTS = 8;
+    uint8 public constant MAX_OPEN_RECEIPTS = BoundsCheck.MAX_OPEN_RECEIPTS;
 
     /// @notice Emitted by a successful rebalance, last of all (spec 6.2 step 10). `valueMovedBps` is this move's value
     /// as bps of NAV (rounded up); `receiptId` is 0 until receipts exist (milestone 3).
@@ -240,7 +246,7 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     /// The hook's token balance equals idle (plus any tokens sent to it by mistake, which nothing can claim).
     uint256 public idle0;
     uint256 public idle1;
-    /// @notice Track record per epoch (spec 10). Minimal now; ticket 15 extends the struct and the checkpoints.
+    /// @notice Track record per epoch (spec 10): written by rebalances, pokes and `TrackRecord.checkpoint`.
     mapping(uint256 epoch => EpochStats) internal _epochStats;
     /// @notice Epoch 0 starts when the hook is deployed.
     // Timestamps fit in uint64 for the life of any chain.
@@ -360,15 +366,7 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
 
     /// @dev Every static bound of spec 6.3 part A, before the pool is touched. Reads state, writes none.
     function _checkBounds(Rebalance calldata r) internal view {
-        BoundsCheck.checkMove(_slots, r, TICK_SPACING, MIN_WIDTH, MAX_WIDTH, MAX_TICK_SHIFT, openTick);
-        BoundsCheck.checkRate(
-            _epochStats[currentEpoch()].rebalances,
-            MAX_REBALANCES_PER_EPOCH,
-            lastRebalanceAt,
-            MIN_REBALANCE_INTERVAL,
-            openReceipts,
-            MAX_OPEN_RECEIPTS
-        );
+        BoundsCheck.check(_slots, r, openTick, _epochStats[currentEpoch()].rebalances, lastRebalanceAt, openReceipts);
     }
 
     /// @dev Spec 6.2 steps 3 to 8, all inside one `unlock` (the callback validates the action). Returns the receipt id
@@ -391,10 +389,11 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
             _slots,
             _epochStats[currentEpoch()],
             r,
-            RebalanceOps.Ctx(idle0, idle1, openTick, MAX_MOVE_BPS_PER_EPOCH)
+            RebalanceOps.Ctx(idle0, idle1, openTick)
         );
         receiptId = _openReceipt(r); // step 8
         _resolve(delta); // step 9: one settle and take for the net delta
+        _checkpoint(); // spec 10: the guard passed above, so the epoch's track record gets a checkpoint
     }
 
     /// @dev RECEIPT HOOK POINT (spec 6.2 step 8, ticket 18). Receipts arrive in milestone 3: this is where the
@@ -447,28 +446,21 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         poolManager.unlock(abi.encode(uint8(a), bytes("")));
     }
 
-    /// @dev Fallback and redeploy, inside the unlock: poke, a spot-vs-block-open check (a same-block push reverts with
-    /// `PriceOutOfBand`, so the removal never realises a pushed price), then the price guard, then slots 1 to 3 out (always) and the idle
-    /// into the floor (only if the guard passed). A failing guard (band, stale or invalid oracle) skips the add in a
-    /// fallback and reverts a redeploy. The `catch` cannot be steered by gas: if the guard's call ran out of gas, the
-    /// 1/64 left could not pay for the removals and the add, so the whole call would revert instead.
+    /// @dev Fallback and redeploy, inside the unlock: poke, then `PassiveOps.run` (same-block push check, price guard,
+    /// slots 1 to 3 out, idle into the floor if the guard passed), then the flags and the event.
     function _passive(bool redeploy) internal {
         _pokeAll();
-        // Removal is spot-vs-open only (no oracle, so a dead feed still lets it run): a same-block push reverts the call.
-        if (block.number == openBlock) {
-            (, int24 spot,,) = StateLibrary.getSlot0(poolManager, _poolId);
-            PriceGuard.checkSpot(spot, openTick, PRICE_BAND_TICKS);
-        }
-        bool ok = true;
-        try this.checkPriceGuard() {}
-        catch {
-            if (redeploy) checkPriceGuard(); // raises the guard's own error, undoing the call
-            ok = false;
-        }
-        _resolve(PassiveOps.deploy(poolManager, _poolKey, _slots, idle0, idle1, TICK_SPACING, ok));
+        bool ok;
+        (ok, idle0, idle1) = PassiveOps.run(
+            poolManager,
+            _poolKey,
+            _slots,
+            PassiveOps.Run(idle0, idle1, openTick, block.number == openBlock, redeploy)
+        );
         passive = true;
         needsRedeploy = !ok;
         emit FellBackToPassive(block.timestamp, ok);
+        if (ok) _checkpoint(); // the guard passed, so this is a guarded action (spec 10)
     }
 
     /// @notice The pool this hook is bound to. All zero until the pool is initialized.
@@ -544,7 +536,8 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         return _slots[i];
     }
 
-    /// @notice Track record of an epoch. EXTENSION POINT (ticket 15): returns only the fees collected so far.
+    /// @notice Track record of an epoch (spec 10): rebalances, moved bps, fees, NAV per share start, peak and last,
+    /// max drawdown and receipts settled. All zero for an epoch with no activity.
     function epochStats(uint256 epoch) external view returns (EpochStats memory) {
         return _epochStats[epoch];
     }
@@ -554,9 +547,10 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         return (block.timestamp - startTime) / EPOCH_LENGTH;
     }
 
-    /// @notice Collect every position's accrued fees into idle and record them in this epoch's stats. Anyone may
-    /// call it. It moves fees from the pool to the vault's own idle balance and nowhere else. EXTENSION POINT
-    /// (ticket 15): the guarded checkpoint of nav per share goes here; this ticket only collects fees.
+    /// @notice Collect every position's accrued fees into idle and record them in this epoch's stats, then, if the
+    /// price guard passes, record a checkpoint of NAV per share (spec 10). Anyone may call it. A failing guard only
+    /// skips the checkpoint: the fees are collected either way, and the call never reverts for it. It moves fees from
+    /// the pool to the vault's own idle balance and nowhere else.
     function poke() external nonReentrant returns (uint256 fees0, uint256 fees1) {
         return abi.decode(poolManager.unlock(abi.encode(uint8(Action.Poke), bytes(""))), (uint256, uint256));
     }
@@ -576,7 +570,11 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     /// Virtual only so a test harness can add actions; the shipped contract reverts on anything else.
     function _dispatch(uint8 action, bytes memory args) internal virtual returns (bytes memory) {
         if (action == uint8(Action.Poke)) {
-            (uint256 fees0, uint256 fees1) = _pokeAll();
+            (uint256 fees0, uint256 fees1) = _pokeAll(); // fees are collected whatever the guard says
+            // Spec 10: the checkpoint is a guarded action, so a failing guard (band, stale or invalid oracle) only skips it.
+            try this.checkPriceGuard() {
+                _checkpoint();
+            } catch {}
             return abi.encode(fees0, fees1);
         }
         if (action == uint8(Action.DepositInitial)) {
@@ -606,24 +604,13 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         revert UnknownAction(action);
     }
 
-    /// @dev Zero-delta modifyLiquidity on every non-empty slot: v4 pays the accrued fees out as the caller delta.
-    /// Take them into idle and add them to the epoch's fee stats. Empty slots are skipped (v4 refuses to update an
-    /// empty position). Returns the fees collected.
+    /// @dev Collect every position's accrued fees into idle (zero-delta modifyLiquidity on each non-empty slot: v4 pays the
+    /// accrued fees out as the caller delta) and add them to the epoch's fee stats. The work is in `VaultOps.poke`.
+    /// Returns the fees collected.
     function _pokeAll() internal returns (uint256 fees0, uint256 fees1) {
-        BalanceDelta total = SlotOps.pokeAll(poolManager, _poolKey, _slots);
-        // A zero-delta call on an existing position can only pay out, never charge: refuse a negative outright.
-        int128 a0 = total.amount0();
-        int128 a1 = total.amount1();
-        if (a0 < 0 || a1 < 0) revert NegativePokeDelta(a0, a1);
-        fees0 = uint256(uint128(a0));
-        fees1 = uint256(uint128(a1));
-        if (fees0 == 0 && fees1 == 0) return (0, 0);
-        _resolve(total);
         uint256 epoch = currentEpoch();
-        EpochStats storage e = _epochStats[epoch];
-        e.fees0 += fees0;
-        e.fees1 += fees1;
-        emit FeesCollected(epoch, fees0, fees1);
+        (fees0, fees1, idle0, idle1) =
+            VaultOps.poke(poolManager, _poolKey, _slots, _epochStats[epoch], epoch, idle0, idle1);
     }
 
     /// @dev The one place a delta against the PoolManager is closed, used by every action. A negative amount is a
@@ -684,70 +671,27 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         if (shares == 0) revert ZeroShares();
         _burn(owner, shares); // refuses more than the owner holds, so shares <= supply below
         _pokeAll(); // the withdrawer gets their share of the fees too
-
-        PoolKey memory key = _poolKey;
-        BalanceDelta delta = SlotOps.removePro(poolManager, _poolKey, _slots, shares, supply);
-        // The idle share is fixed after the poke, before the removed liquidity lands in idle.
-        out0 = FullMath.mulDiv(idle0, shares, supply);
-        out1 = FullMath.mulDiv(idle1, shares, supply);
-        int128 c0 = delta.amount0();
-        int128 c1 = delta.amount1();
-        if (c0 < 0 || c1 < 0) revert NegativePokeDelta(c0, c1); // a removal never charges
-        out0 += uint256(uint128(c0));
-        out1 += uint256(uint128(c1));
-        if (out0 < min0 || out1 < min1) revert BelowMinimum(out0, out1, min0, min1);
-
-        _resolve(delta); // the removed liquidity lands in idle
-        idle0 -= out0;
-        idle1 -= out1;
-        TokenOps.push(Currency.unwrap(key.currency0), to, out0);
-        TokenOps.push(Currency.unwrap(key.currency1), to, out1);
+        (out0, out1, idle0, idle1) = VaultOps.withdraw(
+            poolManager, _poolKey, _slots, VaultOps.Ctx(to, shares, supply, min0, min1, idle0, idle1, 0)
+        );
         emit Withdrawn(owner, to, shares, out0, out1);
-    }
-
-    /// @notice Value of the vault in token1 units at the block-open price (the open tick if this block has one, else
-    /// the spot tick), for valuation only: shares are never priced from it. Excludes fees not yet collected by a poke.
-    function nav() external view returns (uint256) {
-        if (!bound) revert PoolNotBound();
-        (, int24 spot,,) = StateLibrary.getSlot0(poolManager, _poolId);
-        int24 open = block.number == openBlock ? openTick : spot;
-        return Valuation.nav(_slots, idle0, idle1, Valuation.sqrtPriceAtTick(open));
     }
 
     function _depositInitial(address payer, address to, uint256 a0, uint256 a1) internal returns (uint256 shares) {
         if (totalSupply() != 0) revert AlreadyInitialized();
         checkPriceGuard();
         _pokeAll();
-
-        // Slot 0: floorBps of each amount, as full-range liquidity at the pool's spot price.
-        PoolKey memory key = _poolKey;
-        BalanceDelta delta = BalanceDeltaLibrary.ZERO_DELTA;
-        (uint160 sqrtSpot,,,) = StateLibrary.getSlot0(poolManager, _poolId);
-        (int24 lower, int24 upper, uint128 liquidity) =
-            Valuation.floorPosition(sqrtSpot, TICK_SPACING, a0, a1, FLOOR_BPS);
-        if (liquidity > 0) {
-            // A uint128 always fits an int256.
-            // forge-lint: disable-next-line(unsafe-typecast)
-            int256 liquidityDelta = int256(uint256(liquidity));
-            (delta,) =
-                poolManager.modifyLiquidity(key, ModifyLiquidityParams(lower, upper, liquidityDelta, bytes32(0)), "");
-            _slots[0] = Slot(lower, upper, liquidity);
-        }
-
-        // Shares: the deposit's value at the guarded block-open price, 18 decimals, minus the burned MIN_SHARES.
-        uint256 value = TokenOps.scaleTo18(Currency.unwrap(key.currency1), _valueInToken1(a0, a1, Valuation.sqrtPriceAtTick(openTick)));
-        if (value <= MIN_SHARES) revert ZeroShares();
-        shares = value - MIN_SHARES;
-
-        TokenOps.pull(Currency.unwrap(key.currency0), payer, a0);
-        TokenOps.pull(Currency.unwrap(key.currency1), payer, a1);
-        idle0 += a0;
-        idle1 += a1;
-        _resolve(delta);
-
+        // Slot 0 takes floorBps of each amount; shares are the deposit's value at the guarded block-open price.
+        (shares, idle0, idle1) = VaultOps.depositInitial(
+            poolManager,
+            _poolKey,
+            _slots,
+            VaultOps.Ctx(payer, MIN_SHARES, 0, a0, a1, idle0, idle1, openTick)
+        );
         _mint(DEAD, MIN_SHARES);
         _mint(to, shares);
         emit Deposited(payer, to, shares, a0, a1);
+        _checkpoint();
     }
 
     function _deposit(address payer, address to, uint256 shares, uint256 max0, uint256 max1)
@@ -759,61 +703,40 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         if (shares == 0) revert ZeroShares();
         checkPriceGuard();
         _pokeAll(); // fees go to idle first, so the new holder pays for them like for any other asset
-
-        PoolKey memory key = _poolKey;
-        BalanceDelta delta = SlotOps.addPro(poolManager, _poolKey, _slots, shares, supply);
-        // The pool charges for the added liquidity (v4 rounds the amounts up); idle is bought at ceil as well.
-        used0 = _debt(delta.amount0()) + FullMath.mulDivRoundingUp(idle0, shares, supply);
-        used1 = _debt(delta.amount1()) + FullMath.mulDivRoundingUp(idle1, shares, supply);
-        if (used0 == 0 && used1 == 0) revert ZeroDeposit();
-        if (used0 > max0 || used1 > max1) revert SlippageExceeded(used0, used1, max0, max1);
-
-        TokenOps.pull(Currency.unwrap(key.currency0), payer, used0);
-        TokenOps.pull(Currency.unwrap(key.currency1), payer, used1);
-        idle0 += used0;
-        idle1 += used1;
-        _resolve(delta); // pays the pool's part out of idle; what is left over is the depositor's share of idle
-
+        (used0, used1, idle0, idle1) = VaultOps.deposit(
+            poolManager, _poolKey, _slots, VaultOps.Ctx(payer, shares, supply, max0, max1, idle0, idle1, 0)
+        );
         _mint(to, shares);
         emit Deposited(payer, to, shares, used0, used1);
+        _checkpoint();
     }
 
-    /// @dev What the hook owes the pool for an add, as a positive number. An add never returns a credit.
-    function _debt(int128 amount) private pure returns (uint256) {
-        if (amount > 0) revert UnexpectedCredit(amount);
-        // amount <= 0 here, so -amount is a non-negative int128 (an int128.min debt is impossible: v4 caps it).
-        // forge-lint: disable-next-line(unsafe-typecast)
-        return uint256(uint128(-amount));
-    }
-
-    /// @dev `a0 * P + a1` in token1 units with `P = sqrtP^2 / 2^192` (spec 5.4), rounded down.
-    function _valueInToken1(uint256 a0, uint256 a1, uint160 sqrtP) internal pure returns (uint256) {
-        return Valuation.value(a0, a1, sqrtP);
-    }
-
-    /// @notice The Chainlink price as a tick of this pool (spec 7.4): feed decimals read from the feed, token
-    /// decimals from the pool's currencies, inversion and the staleness bound from the mandate. Reverts
-    /// `OracleStale` or `OracleInvalid` on a bad answer. Read-only: it moves no funds and no withdrawal uses it.
-    function oracleTick() public view returns (int24) {
-        if (!bound) revert PoolNotBound();
-        return PriceGuard.oracleTickFor(
-            ORACLE,
-            Currency.unwrap(_poolKey.currency0),
+    /// @dev Spec 10 checkpoint: NAV per share at the guarded block-open price into this epoch's stats. Call it only after
+    /// the price guard has passed. It is best-effort by design: `TrackRecord.checkpoint` can revert at extreme prices
+    /// and balances (an overflow in the valuation), and a stats failure must never block a deposit, a rebalance or a
+    /// poke, so it is caught. Withdrawals never call it.
+    function _checkpoint() internal {
+        try TrackRecord.checkpoint(
+            _epochStats,
+            currentEpoch(),
+            _slots,
+            idle0,
+            idle1,
+            openTick,
             Currency.unwrap(_poolKey.currency1),
-            ORACLE_INVERTED,
-            ORACLE_MAX_AGE
-        );
+            totalSupply()
+        ) {} catch {}
     }
 
     /// @notice Runs the price guard (spec 7.2) as a read: reverts `PriceOutOfBand`, `OracleStale` or
-    /// `OracleInvalid` if it would fail. If no swap or action has opened the current block yet, the open is the
-    /// spot tick (what `_recordOpen` would store), so only the oracle condition can fail. Deposits call it;
-    /// rebalances, passive redeploy and settlement will; withdrawals never do.
+    /// `OracleInvalid` if it would fail (`PoolNotBound` before the pool is bound). If no swap or action has opened the
+    /// current block yet, the open is the spot tick (what `_recordOpen` would store), so only the oracle condition can
+    /// fail. Deposits, rebalances and passive redeploy call it; poke only checkpoints when it passes; withdrawals never
+    /// do. The work is in `PriceGuard.check`, which reads the band, oracle and decimals from `mandate()` and the pool
+    /// key. The oracle price as a tick is the lens's `oracleTick()`.
     function checkPriceGuard() public view {
-        (, int24 spot,,) = StateLibrary.getSlot0(poolManager, _poolId);
-        int24 open = block.number == openBlock ? openTick : spot;
-        PriceGuard.checkSpot(spot, open, PRICE_BAND_TICKS);
-        PriceGuard.checkOpen(open, oracleTick(), PRICE_BAND_TICKS);
+        if (!bound) revert PoolNotBound();
+        PriceGuard.check(poolManager, _poolKey, openTick, block.number == openBlock);
     }
 
     function getHookPermissions() public pure override returns (Hooks.Permissions memory permissions) {

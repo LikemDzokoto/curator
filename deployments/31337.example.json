@@ -6,6 +6,7 @@
   "currency1": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
   "deploymentBlock": 0,
   "hook": "0x041b194349eE88D41b1fF879f723bbD249c9A8A0",
+  "lens": "0x0165878A594ca255338adfa4d48449f69242Eb8F",
   "initializer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
   "oracleInverted": true,
   "poolId": "<32-byte pool id, written by the script>",

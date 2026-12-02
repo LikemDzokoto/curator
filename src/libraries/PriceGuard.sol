@@ -5,7 +5,14 @@ import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
+import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
+import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {AggregatorV3Interface} from "../interfaces/AggregatorV3Interface.sol";
+import {Mandate, IMandateView} from "./MandateTypes.sol";
+
 
 /// @title PriceGuard
 /// @notice Spec 7.2 and 7.4: turns the Chainlink answer into a pool tick, refuses a stale or invalid
@@ -13,6 +20,8 @@ import {AggregatorV3Interface} from "../interfaces/AggregatorV3Interface.sol";
 /// against the oracle tick). Deposits, rebalances, passive redeploy, settlement and curator pay use
 /// it; withdrawals never do.
 library PriceGuard {
+    using PoolIdLibrary for PoolKey;
+
     /// @notice The feed's last update is older than the mandate's `oracleMaxAge`.
     error OracleStale(uint256 updatedAt, uint256 maxAge);
     /// @notice The feed answered zero or a negative number, or the round was never completed.
@@ -51,6 +60,23 @@ library PriceGuard {
         returns (int24)
     {
         return oracleTick(feed, IERC20Metadata(token0).decimals(), IERC20Metadata(token1).decimals(), inverted, maxAge);
+    }
+
+    /// @notice The whole guard of spec 7.2 for the hook, with the band, oracle and token decimals read from the hook's
+    /// own mandate and pool key: spot against the block-open tick (the open is the spot tick if `openThisBlock` is
+    /// false), then the block-open tick against the oracle tick. Reverts `PriceOutOfBand`, `OracleStale` or
+    /// `OracleInvalid`. Read-only.
+    function check(IPoolManager pm, PoolKey storage key, int24 openTick, bool openThisBlock) public view {
+        Mandate memory m = IMandateView(address(this)).mandate();
+        PoolKey memory k = key;
+        (, int24 spot,,) = StateLibrary.getSlot0(pm, k.toId());
+        int24 open = openThisBlock ? openTick : spot;
+        checkSpot(spot, open, m.priceBandTicks);
+        checkOpen(
+            open,
+            oracleTickFor(m.oracle, Currency.unwrap(k.currency0), Currency.unwrap(k.currency1), m.oracleInverted, m.oracleMaxAge),
+            m.priceBandTicks
+        );
     }
 
     /// @notice Convert a feed answer into a pool tick (spec 7.4), within one tick of the exact value.

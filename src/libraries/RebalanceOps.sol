@@ -7,7 +7,7 @@ import {PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
-import {Slot, EpochStats, Rebalance} from "./MandateTypes.sol";
+import {Slot, EpochStats, Rebalance, Mandate, IMandateView} from "./MandateTypes.sol";
 import {SlotOps} from "./SlotOps.sol";
 import {Valuation} from "./Valuation.sol";
 import {BoundsCheck} from "./BoundsCheck.sol";
@@ -26,7 +26,6 @@ library RebalanceOps {
         uint256 idle0;
         uint256 idle1;
         int24 openTick; // the block-open tick: the valuation price (spec 7.3)
-        uint16 limit; // maxMoveBpsPerEpoch
     }
 
     /// @notice Run steps 5 to 7. Returns the net delta against the PoolManager (credit for what the source gave,
@@ -61,7 +60,7 @@ library RebalanceOps {
         }
 
         // Step 6: part B, before the move is committed. The value is at the block-open price, like nav.
-        movedBps = BoundsCheck.checkBudget(epoch.movedBps, Valuation.value(out0, out1, sqrtOpen), navBefore, c.limit);
+        movedBps = BoundsCheck.checkBudget(epoch.movedBps, Valuation.value(out0, out1, sqrtOpen), navBefore, IMandateView(address(this)).mandate().maxMoveBpsPerEpoch);
 
         // Step 7: the target takes what the new range can absorb at spot (never more than out0 and out1).
         (uint160 sqrtSpot,,,) = StateLibrary.getSlot0(pm, key.toId());

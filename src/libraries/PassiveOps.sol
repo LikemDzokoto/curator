@@ -7,8 +7,14 @@ import {PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
-import {Slot, Rebalance} from "./MandateTypes.sol";
+import {Slot, Rebalance, Mandate, IMandateView} from "./MandateTypes.sol";
 import {SlotOps} from "./SlotOps.sol";
+import {PriceGuard} from "./PriceGuard.sol";
+
+/// @dev The hook's own price guard, called on the hook itself (this library runs as the hook).
+interface IGuarded {
+    function checkPriceGuard() external view;
+}
 
 /// @title PassiveOps
 /// @notice The liquidity side of the passive fallback (spec section 8): empty the curator slots (1 to 3) into idle, then
@@ -26,6 +32,42 @@ library PassiveOps {
     /// what the removals paid, less the debt of the add, so the debt never exceeds `idle`. Slot 0 keeps the range the
     /// first deposit gave it; if that deposit placed nothing (a zero floor), it takes the full range, which is the
     /// floor's definition.
+    /// @notice What `run` needs from the hook besides storage pointers.
+    struct Run {
+        uint256 idle0;
+        uint256 idle1;
+        int24 openTick;
+        bool openThisBlock; // block.number == openBlock
+        bool redeploy; // a redeploy (the guard must pass) rather than a fallback (a failing guard only skips the add)
+    }
+
+    /// @notice Fallback and redeploy, after the hook's poke: a spot-vs-block-open check (a same-block push reverts with
+    /// `PriceOutOfBand`, so the removal never realises a pushed price; no oracle, so a dead feed still lets it run), then
+    /// the hook's price guard, then slots 1 to 3 out (always) and the idle into the floor (only if the guard passed).
+    /// A failing guard (band, stale or invalid oracle) skips the add in a fallback and reverts a redeploy with the
+    /// guard's own error. The `catch` cannot be steered by gas: if the guard's call ran out of gas, the 1/64 left could
+    /// not pay for the removals and the add, so the whole call would revert instead. Returns whether the guard passed
+    /// and the new idle balances.
+    function run(IPoolManager pm, PoolKey storage key, Slot[4] storage slots, Run memory c)
+        public
+        returns (bool ok, uint256 n0, uint256 n1)
+    {
+        Mandate memory m = IMandateView(address(this)).mandate();
+        if (c.openThisBlock) {
+            (, int24 spot,,) = StateLibrary.getSlot0(pm, key.toId());
+            PriceGuard.checkSpot(spot, c.openTick, m.priceBandTicks);
+        }
+        ok = true;
+        try IGuarded(address(this)).checkPriceGuard() {}
+        catch {
+            if (c.redeploy) IGuarded(address(this)).checkPriceGuard(); // raises the guard's own error, undoing the call
+            ok = false;
+        }
+        BalanceDelta delta = deploy(pm, key, slots, c.idle0, c.idle1, m.tickSpacing, ok);
+        PoolKey memory k = key;
+        (n0, n1) = SlotOps.resolve(pm, k.currency0, k.currency1, delta, c.idle0, c.idle1);
+    }
+
     function deploy(
         IPoolManager pm,
         PoolKey storage key,
