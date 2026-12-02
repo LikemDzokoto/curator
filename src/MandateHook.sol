@@ -522,7 +522,7 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
 
     /// @dev HOOK POINT for curator pay (spec 9.4, ticket 21): called once per settlement, after `cumulativeReceipts` and
     /// `openReceipts` are updated and the dust is back in idle, before the checkpoint. A no-op until ticket 21.
-    function _payCurator(int256 value) internal virtual {}
+    function _payCurator(int256 value) internal {}
 
     /// @notice The pool this hook is bound to. All zero until the pool is initialized.
     function poolKey() external view returns (PoolKey memory) {
