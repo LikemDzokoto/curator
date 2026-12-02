@@ -7,6 +7,16 @@ import {Mandate} from "../../src/libraries/MandateTypes.sol";
 library MandateFixtures {
     address internal constant CURATOR = address(0xC0FFEE);
     address internal constant ORACLE = address(0xDA7A);
+    address internal constant INITIALIZER = address(0x1217);
+
+    /// @notice Constructor arguments for deployCodeTo: (manager, mandate, initializer).
+    function constructorArgs(address manager, Mandate memory m, address initializer)
+        internal
+        pure
+        returns (bytes memory)
+    {
+        return abi.encode(manager, m, initializer);
+    }
 
     function defaultMandate() internal pure returns (Mandate memory m) {
         m = Mandate({

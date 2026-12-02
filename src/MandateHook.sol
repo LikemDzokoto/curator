@@ -4,15 +4,52 @@ pragma solidity 0.8.26;
 import {BaseHook} from "@openzeppelin/uniswap-hooks/src/base/BaseHook.sol";
 import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
+import {Currency, CurrencyLibrary} from "@uniswap/v4-core/src/types/Currency.sol";
+import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
+import {LPFeeLibrary} from "@uniswap/v4-core/src/libraries/LPFeeLibrary.sol";
 import {Mandate} from "./libraries/MandateTypes.sol";
 import {MandateValidation} from "./libraries/MandateValidation.sol";
 
 /// @title MandateHook
-/// @notice Declares the four permissions the Mandate hook uses and holds the immutable Mandate.
-/// The callbacks, vault, intents and receipts arrive in later tickets.
+/// @notice Declares the four permissions the Mandate hook uses, holds the immutable Mandate and
+/// binds itself to exactly one pool. Only the vault may add liquidity and donations are refused.
+/// The vault, intents and receipts arrive in later tickets.
 contract MandateHook is BaseHook {
+    using PoolIdLibrary for PoolKey;
+    using CurrencyLibrary for Currency;
+
     /// @notice Emitted once, in the constructor, with the whole mandate.
     event MandateSet(Mandate m);
+
+    /// @notice Emitted once, when the hook binds to its single pool.
+    event PoolBound(PoolId indexed poolId, Currency currency0, Currency currency1, uint24 fee);
+
+    /// @notice Liquidity can only be added by the vault (hook-owned positions skip this callback).
+    error OnlyVault();
+    /// @notice Donations inflate fee growth and would fake Decision Receipts.
+    error DonationsDisabled();
+    /// @notice Only the initializer named at deployment may initialize the pool.
+    error NotInitializer();
+    /// @notice The hook is already bound to a pool.
+    error PoolAlreadyBound();
+    /// @notice Native ETH as currency0 is not supported: use WETH.
+    error NativeCurrencyUnsupported();
+    /// @notice The pool's tick spacing differs from the mandate's.
+    error WrongTickSpacing();
+    /// @notice Dynamic-fee pools are not supported: the hook never overrides fees.
+    error DynamicFeeUnsupported();
+    /// @notice The constructor's initializer was the zero address.
+    error ZeroInitializer();
+
+    /// @notice The only address allowed to initialize the pool.
+    address public immutable initializer;
+
+    /// @notice The single pool this hook is bound to (empty until beforeInitialize runs).
+    PoolKey internal _poolKey;
+    /// @notice Whether the pool has been bound.
+    bool public bound;
 
     // The mandate lives in bytecode: one immutable per field, written only by the constructor.
     address internal immutable CURATOR;
@@ -33,8 +70,10 @@ contract MandateHook is BaseHook {
     uint16 internal immutable PERF_FEE_BPS;
     uint32 internal immutable RECEIPT_WINDOW;
 
-    constructor(IPoolManager _poolManager, Mandate memory m) BaseHook(_poolManager) {
+    constructor(IPoolManager _poolManager, Mandate memory m, address _initializer) BaseHook(_poolManager) {
         MandateValidation.validate(m);
+        if (_initializer == address(0)) revert ZeroInitializer();
+        initializer = _initializer;
 
         CURATOR = m.curator;
         TICK_SPACING = m.tickSpacing;
@@ -76,6 +115,45 @@ contract MandateHook is BaseHook {
         m.oracleMaxAge = ORACLE_MAX_AGE;
         m.perfFeeBps = PERF_FEE_BPS;
         m.receiptWindow = RECEIPT_WINDOW;
+    }
+
+    /// @notice The pool this hook is bound to. All zero until the pool is initialized.
+    function poolKey() external view returns (PoolKey memory) {
+        return _poolKey;
+    }
+
+    /// @dev Bind to exactly one pool, once, from the initializer. Static fee, no native ETH, mandate tick spacing.
+    function _beforeInitialize(address sender, PoolKey calldata key, uint160) internal override returns (bytes4) {
+        if (sender != initializer) revert NotInitializer();
+        if (bound) revert PoolAlreadyBound();
+        if (key.currency0.isAddressZero()) revert NativeCurrencyUnsupported();
+        if (key.tickSpacing != TICK_SPACING) revert WrongTickSpacing();
+        if (LPFeeLibrary.isDynamicFee(key.fee)) revert DynamicFeeUnsupported();
+
+        bound = true;
+        _poolKey = key;
+        emit PoolBound(key.toId(), key.currency0, key.currency1, key.fee);
+        return this.beforeInitialize.selector;
+    }
+
+    /// @dev Only the vault adds liquidity, and the vault's own calls skip this hook (Hooks.noSelfCall).
+    function _beforeAddLiquidity(address, PoolKey calldata, ModifyLiquidityParams calldata, bytes calldata)
+        internal
+        pure
+        override
+        returns (bytes4)
+    {
+        revert OnlyVault();
+    }
+
+    /// @dev Donations are refused: they inflate fee growth and would fake Decision Receipts.
+    function _beforeDonate(address, PoolKey calldata, uint256, uint256, bytes calldata)
+        internal
+        pure
+        override
+        returns (bytes4)
+    {
+        revert DonationsDisabled();
     }
 
     function getHookPermissions() public pure override returns (Hooks.Permissions memory permissions) {
