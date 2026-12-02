@@ -22,7 +22,7 @@ import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {LiquidityAmounts} from "@uniswap/v4-periphery/src/libraries/LiquidityAmounts.sol";
 import {CurrencySettler} from "@openzeppelin/uniswap-hooks/src/utils/CurrencySettler.sol";
-import {Mandate, Slot, EpochStats, Rebalance} from "./libraries/MandateTypes.sol";
+import {Mandate, Slot, EpochStats, Rebalance, Receipt} from "./libraries/MandateTypes.sol";
 import {PriceGuard} from "./libraries/PriceGuard.sol";
 import {MandateValidation} from "./libraries/MandateValidation.sol";
 import {Valuation} from "./libraries/Valuation.sol";
@@ -153,8 +153,8 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     uint64 public curatorNonce;
     /// @notice When the last rebalance executed (unix seconds; 0 until the first one). Packs with `curatorNonce`.
     uint64 public lastRebalanceAt;
-    /// @notice Decision Receipts opened and not yet settled (spec 6.3: the cap is MAX_OPEN_RECEIPTS). Receipts arrive
-    /// in milestone 3, which increments it when one opens and decrements it when one settles.
+    /// @notice Decision Receipts opened and not yet settled (spec 6.3: the cap is MAX_OPEN_RECEIPTS). A rebalance
+    /// increments it when it opens a receipt; settlement (ticket 19) decrements it.
     uint16 public openReceipts;
     /// @notice When the curator last acted (a rebalance executed); 0 until the first one, so the passive fallback
     /// (ticket 14) measures the curator's silence from `max(lastCuratorActionAt, startTime)`. Keeping the
@@ -167,11 +167,21 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     /// rebalance (the returning curator owns idle again). Packs with the counters above.
     bool public needsRedeploy;
 
+    /// @notice Decision Receipts ever opened; receipt ids run 1 to `receiptCount` (0 means "none": an unopened id reads
+    /// as an all-zero receipt). Never decremented.
+    uint64 public receiptCount;
+    /// @dev Decision Receipts by id (spec 9.2). Written at opening by `RebalanceOps.move`; settlement (ticket 19)
+    /// marks them settled. Never read by any withdrawal path.
+    mapping(uint256 id => Receipt) internal _receipts;
+
+    /// @notice A Decision Receipt was opened by a rebalance (spec 6.2 step 8); it can settle once `settleAfter` passes.
+    event ReceiptOpened(uint256 indexed id, uint64 settleAfter);
+
     /// @notice A rebalance reverts `TooManyOpenReceipts` once this many receipts are open (also a churn cap).
     uint8 public constant MAX_OPEN_RECEIPTS = BoundsCheck.MAX_OPEN_RECEIPTS;
 
     /// @notice Emitted by a successful rebalance, last of all (spec 6.2 step 10). `valueMovedBps` is this move's value
-    /// as bps of NAV (rounded up); `receiptId` is 0 until receipts exist (milestone 3).
+    /// as bps of NAV (rounded up); `receiptId` is the id of the Decision Receipt the move opened (ids start at 1).
     event RebalanceExecuted(
         uint64 indexed nonce,
         address indexed executor,
@@ -375,32 +385,31 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         return abi.decode(poolManager.unlock(abi.encode(uint8(Action.Rebalance), abi.encode(r))), (uint256, uint256));
     }
 
-    /// @dev The move itself, inside the unlock. Order is the spec's: poke (3), price guard (4), take the liquidity
-    /// out (5), epoch budget (6), put it into the target range (7), receipt (8), settle the net delta once (9).
+    /// @dev The move itself, inside the unlock. Order is the spec's: poke (3), price guard (4), then in
+    /// `RebalanceOps.move`: dust at both ranges, take the liquidity out (5), epoch budget (6), put it into the target
+    /// range (7), the Decision Receipt with its fee-growth snapshot (8); then settle the net delta once (9).
     /// Every revert undoes all of it. Valuation uses the block-open price only (spec 7.3) and never `nav()`.
     /// What the new range cannot absorb at spot stays in idle: the hook never swaps.
     function _move(Rebalance memory r) internal returns (uint256 receiptId, uint256 movedBps) {
         _pokeAll(); // step 3: fees reach idle (and the nav below) before anything moves
         checkPriceGuard(); // step 4: PriceOutOfBand / OracleStale / OracleInvalid, before any liquidity moves
-        BalanceDelta delta; // steps 5 to 7: source out, budget (part B), target in
+        // Steps 5 to 8 (dust, source out, budget (part B), target in, fee-growth snapshot) live in one library call:
+        // the dust must go in before the source comes out. The receipt is counted here, so a revert undoes the count.
+        receiptId = ++receiptCount;
+        openReceipts += 1;
+        BalanceDelta delta;
         (delta, movedBps) = RebalanceOps.move(
             poolManager,
             _poolKey,
             _slots,
             _epochStats[currentEpoch()],
             r,
-            RebalanceOps.Ctx(idle0, idle1, openTick)
+            RebalanceOps.Ctx(idle0, idle1, openTick, receiptId),
+            _receipts[receiptId]
         );
-        receiptId = _openReceipt(r); // step 8
+        emit ReceiptOpened(receiptId, _receipts[receiptId].settleAfter);
         _resolve(delta); // step 9: one settle and take for the net delta
         _checkpoint(); // spec 10: the guard passed above, so the epoch's track record gets a checkpoint
-    }
-
-    /// @dev RECEIPT HOOK POINT (spec 6.2 step 8, ticket 18). Receipts arrive in milestone 3: this is where the
-    /// Decision Receipt for the move is opened (dust positions, fee-growth snapshot). No receipt exists yet, so it
-    /// returns id 0 and records nothing.
-    function _openReceipt(Rebalance memory) internal pure returns (uint256 receiptId) {
-        return 0;
     }
 
     /// @dev Spec 6.2 step 9, counters: the epoch's rebalance count and moved bps, the time of the last rebalance and
@@ -534,6 +543,11 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     /// @notice Read slot `i` (0 is the floor, 1 to 3 curator ranges).
     function slotAt(uint256 i) external view returns (Slot memory) {
         return _slots[i];
+    }
+
+    /// @notice Decision Receipt `id` (spec 9.2); all zero for an id never opened (ids start at 1).
+    function receipts(uint256 id) external view returns (Receipt memory) {
+        return _receipts[id];
     }
 
     /// @notice Track record of an epoch (spec 10): rebalances, moved bps, fees, NAV per share start, peak and last,

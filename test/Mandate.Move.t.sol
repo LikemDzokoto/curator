@@ -11,7 +11,7 @@ import {PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {MandateHook} from "../src/MandateHook.sol";
-import {Mandate, Rebalance, Slot} from "../src/libraries/MandateTypes.sol";
+import {Mandate, Rebalance, Slot, Receipt as DecisionReceipt} from "../src/libraries/MandateTypes.sol";
 import {PriceGuard} from "../src/libraries/PriceGuard.sol";
 import {HookedPoolBase} from "./utils/HookedPoolBase.sol";
 import {MandateFixtures} from "./utils/MandateFixtures.sol";
@@ -28,9 +28,12 @@ abstract contract MoveBase is HookedPoolBase {
 
     uint256 constant CURATOR_KEY = 0xC0DE;
     uint8 constant IDLE = 255;
-    /// Rounding allowance per token for ONE move: a removal and an add each lose at most one wei (the pool rounds
-    /// what it pays out down and what it charges up), so a move may cost the vault at most this much per token.
-    uint256 constant DUST = 2;
+    /// Rounding allowance per token for ONE move: the removal, the add and the two dust adds each lose at most one wei
+    /// (the pool rounds what it pays out down and what it charges up), so a move may cost the vault at most this much
+    /// per token, counting the dust positions the move opens (see `_totalsAll`).
+    uint256 constant DUST = 4;
+    /// Liquidity of each receipt dust position (spec 9.2).
+    uint128 constant DUST_L = 1000;
 
     // Chainlink answers (8 decimals) whose oracle tick is exactly the number in the name (see the deposit tests).
     int256 constant ANSWER_TICK_150 = 101_511_500;
@@ -134,6 +137,31 @@ abstract contract MoveBase is HookedPoolBase {
         }
     }
 
+    /// `_totals()` plus the open receipts' dust positions (each rounded down, like a slot): everything the vault owns,
+    /// including the few wei that sit in dust until a receipt settles. A move conserves THIS, to the rounding allowance.
+    function _totalsAll() internal view returns (uint256 x0, uint256 x1) {
+        (x0, x1) = _totals();
+        uint160 sp = _spotSqrt();
+        uint256 n = h.receiptCount();
+        for (uint256 id = 1; id <= n; id++) {
+            DecisionReceipt memory rc = h.receipts(id);
+            if (rc.settled) continue;
+            if (rc.oldLower != rc.oldUpper) {
+                (uint256 d0, uint256 d1) = _amounts(sp, rc.oldLower, rc.oldUpper, DUST_L, false);
+                x0 += d0;
+                x1 += d1;
+            }
+            (uint256 e0, uint256 e1) = _amounts(sp, rc.newLower, rc.newUpper, DUST_L, false);
+            x0 += e0;
+            x1 += e1;
+        }
+    }
+
+    /// What one dust position over [lo, hi] costs at spot (the pool rounds a charge up).
+    function _dustCost(int24 lo, int24 hi) internal view returns (uint256 c0, uint256 c1) {
+        return _amounts(_spotSqrt(), lo, hi, DUST_L, true);
+    }
+
     /// A hash of everything a refused rebalance must leave alone.
     function _fingerprint() internal view returns (bytes32) {
         Slot[4] memory s = [h.slotAt(0), h.slotAt(1), h.slotAt(2), h.slotAt(3)];
@@ -227,7 +255,7 @@ contract MandateMoveTest is MoveBase {
 
     function test_move_idleIntoAnEmptySlotSplitsAtSpotAndKeepsTheLeftover() public {
         Slot memory floor0 = h.slotAt(0);
-        (uint256 b0, uint256 b1) = _totals();
+        (uint256 b0, uint256 b1) = _totalsAll();
         uint256 i0 = h.idle0();
         uint256 i1 = h.idle1();
         uint160 sp = _spotSqrt();
@@ -237,22 +265,26 @@ contract MandateMoveTest is MoveBase {
         uint256 out1 = i1 * 5000 / 10_000;
         _move(IDLE, 1, -600, 600, 5000);
 
-        Slot memory s = h.slotAt(1);
-        assertEq(s.tickLower, -600);
-        assertEq(s.tickUpper, 600);
-        assertGt(s.liquidity, 0);
-        // The pool charged the rounded-up amounts for exactly that liquidity.
-        (uint256 u0, uint256 u1) = _amounts(sp, -600, 600, s.liquidity, true);
-        assertLe(u0, out0, "never charged more than was taken");
-        assertLe(u1, out1, "never charged more than was taken");
-        assertEq(h.idle0(), i0 - u0, "idle0 pays exactly the pool's charge; the rest of out0 never left idle");
-        assertEq(h.idle1(), i1 - u1, "idle1 likewise");
-        // Liquidity is the most the amounts buy: one more unit of liquidity would cost more than either amount.
-        (uint256 n0, uint256 n1) = _amounts(sp, -600, 600, s.liquidity + 1, true);
-        assertTrue(n0 > out0 || n1 > out1, "the move used every unit of liquidity it could buy");
+        {
+            Slot memory s = h.slotAt(1);
+            assertEq(s.tickLower, -600);
+            assertEq(s.tickUpper, 600);
+            assertGt(s.liquidity, 0);
+            // The pool charged the rounded-up amounts for exactly that liquidity.
+            (uint256 u0, uint256 u1) = _amounts(sp, -600, 600, s.liquidity, true);
+            // The move's receipt put one dust position in the new range first, funded from the moved tokens.
+            (uint256 d0, uint256 d1) = _dustCost(-600, 600);
+            assertLe(u0, out0 - d0, "never charged more than was taken, less dust");
+            assertLe(u1, out1 - d1, "never charged more than was taken, less dust");
+            assertEq(h.idle0(), i0 - d0 - u0, "idle0 pays exactly the pool's charges (dust and liquidity)");
+            assertEq(h.idle1(), i1 - d1 - u1, "idle1 likewise");
+            // Liquidity is the most the amounts buy: one more unit of liquidity would cost more than either amount.
+            (uint256 n0, uint256 n1) = _amounts(sp, -600, 600, s.liquidity + 1, true);
+            assertTrue(n0 > out0 - d0 || n1 > out1 - d1, "the move used every unit of liquidity it could buy");
+        }
         assertEq(_spotSqrt(), sp, "the hook never swaps");
         _assertSound(floor0);
-        (uint256 a0, uint256 a1) = _totals();
+        (uint256 a0, uint256 a1) = _totalsAll();
         assertLe(a0, b0);
         assertLe(a1, b1);
         assertGe(a0 + DUST, b0);
@@ -267,8 +299,10 @@ contract MandateMoveTest is MoveBase {
         (uint256 u0, uint256 u1) = _amounts(_spotSqrt(), 600, 1800, s.liquidity, true);
         assertGt(u0, 0);
         assertEq(u1, 0, "a range above spot holds no token1");
+        (uint256 d0, uint256 d1) = _dustCost(600, 1800);
+        assertEq(d1, 0, "and its dust holds none either");
         assertEq(h.idle1(), i1, "all of token1 stays idle: the hook never swaps");
-        assertEq(h.idle0(), i0 - u0);
+        assertEq(h.idle0(), i0 - d0 - u0);
         // 400e18 of token0 offered; the liquidity bought absorbs all of it up to rounding
         assertApproxEqAbs(u0, i0 / 2, 1e6, "token0 absorbed");
     }
@@ -281,8 +315,10 @@ contract MandateMoveTest is MoveBase {
         (uint256 u0, uint256 u1) = _amounts(_spotSqrt(), -1800, -600, s.liquidity, true);
         assertEq(u0, 0);
         assertGt(u1, 0);
+        (uint256 d0, uint256 d1) = _dustCost(-1800, -600);
+        assertEq(d0, 0, "a range below spot holds no token0, dust included");
         assertEq(h.idle0(), i0, "all of token0 stays idle");
-        assertEq(h.idle1(), i1 - u1);
+        assertEq(h.idle1(), i1 - d1 - u1);
     }
 
     // ---- a move out of a slot ----
@@ -297,13 +333,23 @@ contract MandateMoveTest is MoveBase {
         _slotOne();
         Slot memory floor0 = h.slotAt(0);
         uint128 l1 = h.slotAt(1).liquidity;
-        (uint256 b0, uint256 b1) = _totals();
-        uint256 i0 = h.idle0();
-        uint256 i1 = h.idle1();
+        (uint256 b0, uint256 b1) = _totalsAll();
         uint160 sp = _spotSqrt();
-
         uint128 moved = uint128(uint256(l1) * 3333 / 10_000); // floor
-        (uint256 r0, uint256 r1) = _amounts(sp, -600, 600, moved, false); // the pool pays this much
+
+        // Expected idle after the move, before the new liquidity is charged: what idle held, plus what the pool pays for
+        // the removal, less the dust. Receipt 2 puts one dust position in the old range and one in the new range (spot,
+        // tick 0, is the lower edge of [0, 1200], so that range, and its dust, hold token0 only).
+        uint256 e0;
+        uint256 e1;
+        {
+            (uint256 r0, uint256 r1) = _amounts(sp, -600, 600, moved, false); // the pool pays this much
+            (uint256 o0, uint256 o1) = _dustCost(-600, 600);
+            (uint256 n0, uint256 n1) = _dustCost(0, 1200);
+            assertEq(n1, 0);
+            e0 = h.idle0() + r0 - o0 - n0;
+            e1 = h.idle1() + r1 - o1;
+        }
         _move(1, 2, 0, 1200, 3333);
 
         assertEq(h.slotAt(1).liquidity, l1 - moved, "the source keeps the remainder");
@@ -313,13 +359,12 @@ contract MandateMoveTest is MoveBase {
         assertEq(s2.tickLower, 0);
         assertEq(s2.tickUpper, 1200);
         assertGt(s2.liquidity, 0);
-        // spot (tick 0) sits on the lower edge of [0, 1200]: that range holds only token0
         (uint256 u0, uint256 u1) = _amounts(sp, 0, 1200, s2.liquidity, true);
         assertEq(u1, 0);
-        assertEq(h.idle0(), i0 + r0 - u0, "idle0: removed minus placed");
-        assertEq(h.idle1(), i1 + r1, "the removed token1 could not be placed and is idle");
+        assertEq(h.idle0(), e0 - u0, "idle0: removed minus dust minus placed");
+        assertEq(h.idle1(), e1, "the removed token1 could not be placed and is idle, less the old range dust");
         _assertSound(floor0);
-        (uint256 a0, uint256 a1) = _totals();
+        (uint256 a0, uint256 a1) = _totalsAll();
         assertLe(a0, b0);
         assertLe(a1, b1);
         assertGe(a0 + DUST, b0);
@@ -387,8 +432,13 @@ contract MandateMoveTest is MoveBase {
         assertEq(h.slotAt(2).liquidity, 0, "slot 2 is emptied");
         assertEq(_poolLiq(2, 60, 1260), 0);
         assertEq(h.slotAt(3).liquidity, 0, "nothing could be placed");
-        assertEq(h.idle0(), i0 + r0, "the whole slot is idle again");
-        assertEq(h.idle1(), i1);
+        // Dust: the old range (above spot) holds token0 only; the new range (below spot) token1 only, paid from idle.
+        (uint256 o0, uint256 o1) = _dustCost(60, 1260);
+        (uint256 n0, uint256 n1) = _dustCost(-600, 0);
+        assertEq(o1, 0);
+        assertEq(n0, 0);
+        assertEq(h.idle0(), i0 + r0 - o0, "the whole slot is idle again, less its dust");
+        assertEq(h.idle1(), i1 - n1, "token1 pays only the new range dust");
         _assertSound(floor0);
     }
 
@@ -421,10 +471,10 @@ contract MandateMoveTest is MoveBase {
         int24[3] memory los = [int24(-600), int24(0), int24(-900)];
         int24[3] memory his = [int24(600), int24(1200), int24(300)];
         for (uint256 k; k < 3; k++) {
-            (uint256 b0, uint256 b1) = _totals();
+            (uint256 b0, uint256 b1) = _totalsAll();
             if (k == 0) _move(IDLE, 1, los[k], his[k], 5000);
             else _move(1, 1, los[k], his[k], 10_000);
-            (uint256 a0, uint256 a1) = _totals();
+            (uint256 a0, uint256 a1) = _totalsAll();
             assertLe(a0, b0, "a move never creates token0");
             assertLe(a1, b1, "a move never creates token1");
             assertLe(b0 - a0, DUST, "token0 lost to rounding");
@@ -443,7 +493,11 @@ contract MandateMoveTest is MoveBase {
         _move(1, 2, 0, 1200, 5000);
         uint256 navAfter = lensOf(h).nav();
         assertLe(navAfter, navBefore);
-        assertLe(navBefore - navAfter, 2 * DUST, "nav (token1 at the open price) moved by rounding only");
+        // nav does not see dust (it returns to idle at settlement): it falls by the two new dust positions' value
+        // (price 1, so token amounts add up) plus rounding.
+        (uint256 o0, uint256 o1) = _dustCost(-600, 600);
+        (uint256 n0, uint256 n1) = _dustCost(0, 1200);
+        assertLe(navBefore - navAfter, o0 + o1 + n0 + n1 + 2 * DUST, "nav moved by the dust and rounding only");
     }
 
     function test_move_feesPokedBeforeTheMoveReachIdleAndNav() public {
@@ -454,7 +508,7 @@ contract MandateMoveTest is MoveBase {
         vm.roll(block.number + 1);
         vm.warp(block.timestamp + 1 hours);
         feed.updateAnswer(1e8);
-        (uint256 b0, uint256 b1) = _totals(); // excludes fees not yet collected
+        (uint256 b0, uint256 b1) = _totalsAll(); // excludes fees not yet collected
         uint256 fees0Before = h.epochStats(h.currentEpoch()).fees0;
         uint256 fees1Before = h.epochStats(h.currentEpoch()).fees1;
         _move(1, 2, 0, 1200, 5000);
@@ -462,7 +516,7 @@ contract MandateMoveTest is MoveBase {
         uint256 f1 = h.epochStats(h.currentEpoch()).fees1 - fees1Before;
         assertGt(f0, 0, "the poke collected token0 fees");
         assertGt(f1, 0, "the poke collected token1 fees");
-        (uint256 a0, uint256 a1) = _totals();
+        (uint256 a0, uint256 a1) = _totalsAll();
         // fees came in; the move itself lost at most the rounding allowance
         assertApproxEqAbs(a0, b0 + f0, DUST, "token0: before plus fees");
         assertApproxEqAbs(a1, b1 + f1, DUST, "token1: before plus fees");
@@ -477,11 +531,11 @@ contract MandateMoveTest is MoveBase {
         uint256 expectedBps = _expectedBps(h.idle0() * 2500 / 10_000, h.idle1() * 2500 / 10_000);
         assertEq(expectedBps, 2001);
         vm.expectEmit(true, true, false, true, HOOK);
-        emit MandateHook.RebalanceExecuted(0, address(0xE0E), IDLE, 1, -600, 600, expectedBps, 0);
+        emit MandateHook.RebalanceExecuted(0, address(0xE0E), IDLE, 1, -600, 600, expectedBps, 1);
         bytes memory sig = _sig(r);
         vm.prank(address(0xE0E));
         uint256 receiptId = h.executeRebalance(r, sig);
-        assertEq(receiptId, 0, "no receipt exists before milestone 3");
+        assertEq(receiptId, 1, "the first receipt (ticket 18: ids start at 1)");
         assertEq(h.curatorNonce(), 1);
         assertEq(h.lastRebalanceAt(), block.timestamp);
         assertEq(h.lastCuratorActionAt(), block.timestamp);
@@ -633,19 +687,20 @@ contract MandateMoveTest is MoveBase {
 
     function test_hostile_repeatedTinyMovesBleedAtMostTheRoundingAllowancePerMoveAndNeverGain() public {
         _move(IDLE, 1, -600, 600, 5000);
-        (uint256 b0, uint256 b1) = _totals();
+        (uint256 b0, uint256 b1) = _totalsAll();
         uint256 moves;
-        // 9 moves over three days (4 per epoch at most, the first one above is day 0's first), each moves
-        // 1 bps of slot 1 in place
+        // 7 moves over three days (4 per epoch at most, the first one above is day 0's first), each moves
+        // 1 bps of slot 1 in place. Seven plus the first is eight: the cap of open receipts (ticket 18 counts them).
         for (uint256 d; d < 3; d++) {
-            for (uint256 k; k < 3; k++) {
+            for (uint256 k; k < 3 && moves < 7; k++) {
                 vm.warp(t0 + d * 1 days + (k + 1) * 2 hours);
                 feed.updateAnswer(1e8);
                 _move(1, 1, -600, 600, 1);
                 moves++;
             }
         }
-        (uint256 a0, uint256 a1) = _totals();
+        assertEq(h.openReceipts(), 8, "each tiny move opened a receipt");
+        (uint256 a0, uint256 a1) = _totalsAll();
         assertLe(a0, b0, "never a gain, token0");
         assertLe(a1, b1, "never a gain, token1");
         emit log_named_uint("tiny moves", moves);
@@ -880,7 +935,7 @@ contract MandateMoveFuzzTest is MoveBase {
         );
         Slot memory floor0 = h.slotAt(0);
         Slot memory src = r.fromSlot >= 1 && r.fromSlot <= 3 ? h.slotAt(r.fromSlot) : Slot(0, 0, 0);
-        (uint256 b0, uint256 b1) = _totals();
+        (uint256 b0, uint256 b1) = _totalsAll();
         bytes32 before_ = _fingerprint();
         bytes memory sig = _sig(r);
         (bool ok, bytes memory ret) = HOOK.call(abi.encodeCall(MandateHook.executeRebalance, (r, sig)));
@@ -908,7 +963,7 @@ contract MandateMoveFuzzTest is MoveBase {
         assertLe(h.epochStats(h.currentEpoch()).movedBps, 5000, "epoch budget");
         assertEq(h.curatorNonce(), r.nonce + 1);
         _assertSound(floor0);
-        (uint256 a0, uint256 a1) = _totals();
+        (uint256 a0, uint256 a1) = _totalsAll();
         assertLe(a0, b0, "no token0 created");
         assertLe(a1, b1, "no token1 created");
         assertLe(b0 - a0, DUST);
