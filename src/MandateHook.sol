@@ -18,15 +18,18 @@ import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/Reentrancy
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
-import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
+import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {LiquidityAmounts} from "@uniswap/v4-periphery/src/libraries/LiquidityAmounts.sol";
 import {CurrencySettler} from "@openzeppelin/uniswap-hooks/src/utils/CurrencySettler.sol";
-import {Mandate, Slot, EpochStats} from "./libraries/MandateTypes.sol";
+import {Mandate, Slot, EpochStats, Rebalance} from "./libraries/MandateTypes.sol";
 import {PriceGuard} from "./libraries/PriceGuard.sol";
 import {MandateValidation} from "./libraries/MandateValidation.sol";
 import {Valuation} from "./libraries/Valuation.sol";
+import {IntentSig} from "./libraries/IntentSig.sol";
+import {SlotOps} from "./libraries/SlotOps.sol";
+import {TokenOps} from "./libraries/TokenOps.sol";
+import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 
 /// @title MandateHook
 /// @notice Declares the four permissions the Mandate hook uses, holds the immutable Mandate and
@@ -34,12 +37,11 @@ import {Valuation} from "./libraries/Valuation.sol";
 /// every swap records the block-open tick. It is also the vault: an ERC-20 share token whose holders own
 /// the floor, the curator slots and the idle balances pro rata. Deposits live here (the first deposit, then
 /// pro-rata in kind, both price-guarded); withdrawals, intents and receipts arrive in later tickets.
-contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
+contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     using PoolIdLibrary for PoolKey;
     using CurrencyLibrary for Currency;
     using CurrencySettler for Currency;
     using SafeERC20 for IERC20;
-    using SafeCast for uint256;
 
     /// @notice What the PoolManager asks the hook to do inside `unlock`. Encoded as a uint8 in the callback data,
     /// followed by that action's abi-encoded arguments. Later tickets append members (deposit, withdraw, ...).
@@ -119,6 +121,25 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
     /// @notice Fees moved from the positions into idle by a poke (emitted only when something was collected).
     event FeesCollected(uint256 indexed epoch, uint256 fees0, uint256 fees1);
 
+    /// @notice Emitted when a curator intent passes every check and its nonce is consumed.
+    event IntentConsumed(uint64 indexed nonce, bytes32 digest);
+
+    /// @notice The intent was not signed by the mandate's curator (wrong signer, tampered field, wrong chain or hook,
+    /// a malleable or malformed signature).
+    error BadSignature();
+    /// @notice The intent's nonce is not the hook's current `curatorNonce`: replayed, or skipped ahead.
+    error BadNonce();
+    /// @notice The intent's deadline is in the past.
+    error Expired();
+
+    /// @notice The EIP-712 type hash of `Rebalance` (spec 6.1), field order as in the struct.
+    bytes32 public constant REBALANCE_TYPEHASH = keccak256(
+        "Rebalance(uint8 fromSlot,uint8 toSlot,int24 tickLower,int24 tickUpper,uint16 moveBps,uint64 nonce,uint64 deadline)"
+    );
+
+    /// @notice The nonce the curator's next intent must carry. Consumed only by a successful `_verifyIntent`.
+    uint64 public curatorNonce;
+
     /// @notice The only address allowed to initialize the pool.
     address public immutable initializer;
 
@@ -170,6 +191,7 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
     constructor(IPoolManager _poolManager, Mandate memory m, address _initializer)
         BaseHook(_poolManager)
         ERC20("Mandate Vault Share", "MVS")
+        EIP712("Mandate", "1")
     {
         MandateValidation.validate(m);
         if (_initializer == address(0)) revert ZeroInitializer();
@@ -215,6 +237,28 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
         m.oracleMaxAge = ORACLE_MAX_AGE;
         m.perfFeeBps = PERF_FEE_BPS;
         m.receiptWindow = RECEIPT_WINDOW;
+    }
+
+    /// @notice The EIP-712 digest the curator signs for `r`: domain name "Mandate", version "1", this chain, this hook.
+    function hashRebalance(Rebalance calldata r) public view returns (bytes32) {
+        return _hashTypedDataV4(
+            keccak256(
+                abi.encode(REBALANCE_TYPEHASH, r.fromSlot, r.toSlot, r.tickLower, r.tickUpper, r.moveBps, r.nonce, r.deadline)
+            )
+        );
+    }
+
+    /// @dev Authorise one intent, in the spec's order: signature (by the mandate's curator, ECDSA or ERC-1271), then
+    /// nonce (must equal `curatorNonce`), then deadline (`deadline >= block.timestamp`). Only if all three hold is the
+    /// nonce consumed. Every check reverts, so a failed intent changes nothing; a later revert in the same
+    /// transaction (bounds, price guard) rolls the nonce back too. Nobody but the curator's signature authorises a move.
+    function _verifyIntent(Rebalance calldata r, bytes calldata sig) internal returns (bytes32 digest) {
+        digest = hashRebalance(r);
+        if (!IntentSig.isValid(CURATOR, digest, sig)) revert BadSignature();
+        if (r.nonce != curatorNonce) revert BadNonce();
+        if (block.timestamp > r.deadline) revert Expired();
+        curatorNonce = r.nonce + 1;
+        emit IntentConsumed(r.nonce, digest);
     }
 
     /// @notice The pool this hook is bound to. All zero until the pool is initialized.
@@ -348,15 +392,7 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
     /// Take them into idle and add them to the epoch's fee stats. Empty slots are skipped (v4 refuses to update an
     /// empty position). Returns the fees collected.
     function _pokeAll() internal returns (uint256 fees0, uint256 fees1) {
-        PoolKey memory key = _poolKey;
-        BalanceDelta total = BalanceDeltaLibrary.ZERO_DELTA;
-        for (uint256 i = 0; i < MAX_SLOTS; i++) {
-            Slot memory s = _slots[i];
-            if (s.liquidity == 0) continue;
-            (BalanceDelta fees,) =
-                poolManager.modifyLiquidity(key, ModifyLiquidityParams(s.tickLower, s.tickUpper, 0, bytes32(i)), "");
-            total = total + fees;
-        }
+        BalanceDelta total = SlotOps.pokeAll(poolManager, _poolKey, _slots);
         // A zero-delta call on an existing position can only pay out, never charge: refuse a negative outright.
         int128 a0 = total.amount0();
         int128 a1 = total.amount1();
@@ -376,23 +412,7 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
     /// debt: pay it from idle (sync, transfer, settle). A positive amount is a credit: take it into idle.
     /// Idle always changes by exactly what moved, so idle0 and idle1 equal the hook's token balances.
     function _resolve(BalanceDelta delta) internal {
-        idle0 = _resolveOne(_poolKey.currency0, delta.amount0(), idle0);
-        idle1 = _resolveOne(_poolKey.currency1, delta.amount1(), idle1);
-    }
-
-    function _resolveOne(Currency currency, int128 amount, uint256 idle) private returns (uint256) {
-        if (amount < 0) {
-            uint256 owed = uint256(uint128(-amount));
-            if (owed > idle) revert InsufficientIdle(Currency.unwrap(currency), idle, owed);
-            currency.settle(poolManager, address(this), owed, false);
-            return idle - owed;
-        }
-        if (amount > 0) {
-            uint256 credit = uint256(uint128(amount));
-            currency.take(poolManager, address(this), credit, false);
-            return idle + credit;
-        }
-        return idle;
+        (idle0, idle1) = SlotOps.resolve(poolManager, _poolKey.currency0, _poolKey.currency1, delta, idle0, idle1);
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -448,22 +468,7 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
         _pokeAll(); // the withdrawer gets their share of the fees too
 
         PoolKey memory key = _poolKey;
-        BalanceDelta delta = BalanceDeltaLibrary.ZERO_DELTA;
-        for (uint256 i = 0; i < MAX_SLOTS; i++) {
-            Slot storage s = _slots[i];
-            uint128 liquidity = s.liquidity;
-            if (liquidity == 0) continue;
-            uint128 remove = FullMath.mulDiv(liquidity, shares, supply).toUint128();
-            if (remove == 0) continue;
-            // A uint128 always fits an int256.
-            // forge-lint: disable-next-line(unsafe-typecast)
-            int256 liquidityDelta = -int256(uint256(remove));
-            (BalanceDelta d,) = poolManager.modifyLiquidity(
-                key, ModifyLiquidityParams(s.tickLower, s.tickUpper, liquidityDelta, bytes32(i)), ""
-            );
-            s.liquidity = liquidity - remove;
-            delta = delta + d;
-        }
+        BalanceDelta delta = SlotOps.removePro(poolManager, _poolKey, _slots, shares, supply);
         // The idle share is fixed after the poke, before the removed liquidity lands in idle.
         out0 = FullMath.mulDiv(idle0, shares, supply);
         out1 = FullMath.mulDiv(idle1, shares, supply);
@@ -477,8 +482,8 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
         _resolve(delta); // the removed liquidity lands in idle
         idle0 -= out0;
         idle1 -= out1;
-        if (out0 > 0) IERC20(Currency.unwrap(key.currency0)).safeTransfer(to, out0);
-        if (out1 > 0) IERC20(Currency.unwrap(key.currency1)).safeTransfer(to, out1);
+        TokenOps.push(Currency.unwrap(key.currency0), to, out0);
+        TokenOps.push(Currency.unwrap(key.currency1), to, out1);
         emit Withdrawn(owner, to, shares, out0, out1);
     }
 
@@ -488,7 +493,7 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
         if (!bound) revert PoolNotBound();
         (, int24 spot,,) = StateLibrary.getSlot0(poolManager, _poolId);
         int24 open = block.number == openBlock ? openTick : spot;
-        return Valuation.nav(_slots, idle0, idle1, TickMath.getSqrtPriceAtTick(open));
+        return Valuation.nav(_slots, idle0, idle1, Valuation.sqrtPriceAtTick(open));
     }
 
     function _depositInitial(address payer, address to, uint256 a0, uint256 a1) internal returns (uint256 shares) {
@@ -499,16 +504,9 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
         // Slot 0: floorBps of each amount, as full-range liquidity at the pool's spot price.
         PoolKey memory key = _poolKey;
         BalanceDelta delta = BalanceDeltaLibrary.ZERO_DELTA;
-        int24 lower = TickMath.minUsableTick(TICK_SPACING);
-        int24 upper = TickMath.maxUsableTick(TICK_SPACING);
         (uint160 sqrtSpot,,,) = StateLibrary.getSlot0(poolManager, _poolId);
-        uint128 liquidity = LiquidityAmounts.getLiquidityForAmounts(
-            sqrtSpot,
-            TickMath.getSqrtPriceAtTick(lower),
-            TickMath.getSqrtPriceAtTick(upper),
-            a0 * FLOOR_BPS / 10_000,
-            a1 * FLOOR_BPS / 10_000
-        );
+        (int24 lower, int24 upper, uint128 liquidity) =
+            Valuation.floorPosition(sqrtSpot, TICK_SPACING, a0, a1, FLOOR_BPS);
         if (liquidity > 0) {
             // A uint128 always fits an int256.
             // forge-lint: disable-next-line(unsafe-typecast)
@@ -519,12 +517,12 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
         }
 
         // Shares: the deposit's value at the guarded block-open price, 18 decimals, minus the burned MIN_SHARES.
-        uint256 value = _scaleTo18(_valueInToken1(a0, a1, TickMath.getSqrtPriceAtTick(openTick)));
+        uint256 value = TokenOps.scaleTo18(Currency.unwrap(key.currency1), _valueInToken1(a0, a1, Valuation.sqrtPriceAtTick(openTick)));
         if (value <= MIN_SHARES) revert ZeroShares();
         shares = value - MIN_SHARES;
 
-        _collect(key.currency0, payer, a0);
-        _collect(key.currency1, payer, a1);
+        TokenOps.pull(Currency.unwrap(key.currency0), payer, a0);
+        TokenOps.pull(Currency.unwrap(key.currency1), payer, a1);
         idle0 += a0;
         idle1 += a1;
         _resolve(delta);
@@ -545,29 +543,15 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
         _pokeAll(); // fees go to idle first, so the new holder pays for them like for any other asset
 
         PoolKey memory key = _poolKey;
-        BalanceDelta delta = BalanceDeltaLibrary.ZERO_DELTA;
-        for (uint256 i = 0; i < MAX_SLOTS; i++) {
-            Slot storage s = _slots[i];
-            uint128 liquidity = s.liquidity;
-            if (liquidity == 0) continue;
-            uint128 add = FullMath.mulDivRoundingUp(liquidity, shares, supply).toUint128();
-            // A uint128 always fits an int256.
-            // forge-lint: disable-next-line(unsafe-typecast)
-            int256 liquidityDelta = int256(uint256(add));
-            (BalanceDelta d,) = poolManager.modifyLiquidity(
-                key, ModifyLiquidityParams(s.tickLower, s.tickUpper, liquidityDelta, bytes32(i)), ""
-            );
-            s.liquidity = liquidity + add;
-            delta = delta + d;
-        }
+        BalanceDelta delta = SlotOps.addPro(poolManager, _poolKey, _slots, shares, supply);
         // The pool charges for the added liquidity (v4 rounds the amounts up); idle is bought at ceil as well.
         used0 = _debt(delta.amount0()) + FullMath.mulDivRoundingUp(idle0, shares, supply);
         used1 = _debt(delta.amount1()) + FullMath.mulDivRoundingUp(idle1, shares, supply);
         if (used0 == 0 && used1 == 0) revert ZeroDeposit();
         if (used0 > max0 || used1 > max1) revert SlippageExceeded(used0, used1, max0, max1);
 
-        _collect(key.currency0, payer, used0);
-        _collect(key.currency1, payer, used1);
+        TokenOps.pull(Currency.unwrap(key.currency0), payer, used0);
+        TokenOps.pull(Currency.unwrap(key.currency1), payer, used1);
         idle0 += used0;
         idle1 += used1;
         _resolve(delta); // pays the pool's part out of idle; what is left over is the depositor's share of idle
@@ -584,28 +568,9 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
         return uint256(uint128(-amount));
     }
 
-    /// @dev Pull exactly `amount` of `currency` from `from` into the hook. A token that delivers anything else
-    /// (fee on transfer) is refused, because idle must equal the hook's balance.
-    function _collect(Currency currency, address from, uint256 amount) private {
-        if (amount == 0) return;
-        IERC20 token = IERC20(Currency.unwrap(currency));
-        uint256 before = token.balanceOf(address(this));
-        // `from` is always the external caller (msg.sender of deposit or depositInitial), never an arbitrary account.
-        // forge-lint: disable-next-line(arbitrary-send-erc20)
-        token.safeTransferFrom(from, address(this), amount);
-        uint256 got = token.balanceOf(address(this)) - before;
-        if (got != amount) revert TransferShortfall(address(token), amount, got);
-    }
-
     /// @dev `a0 * P + a1` in token1 units with `P = sqrtP^2 / 2^192` (spec 5.4), rounded down.
     function _valueInToken1(uint256 a0, uint256 a1, uint160 sqrtP) internal pure returns (uint256) {
         return Valuation.value(a0, a1, sqrtP);
-    }
-
-    /// @dev Token1 units to 18 decimals (shares have 18 decimals).
-    function _scaleTo18(uint256 amountToken1) internal view returns (uint256) {
-        uint8 d = IERC20Metadata(Currency.unwrap(_poolKey.currency1)).decimals();
-        return d <= 18 ? amountToken1 * 10 ** (18 - d) : amountToken1 / 10 ** (d - 18);
     }
 
     /// @notice The Chainlink price as a tick of this pool (spec 7.4): feed decimals read from the feed, token
@@ -613,10 +578,10 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
     /// `OracleStale` or `OracleInvalid` on a bad answer. Read-only: it moves no funds and no withdrawal uses it.
     function oracleTick() public view returns (int24) {
         if (!bound) revert PoolNotBound();
-        return PriceGuard.oracleTick(
+        return PriceGuard.oracleTickFor(
             ORACLE,
-            IERC20Metadata(Currency.unwrap(_poolKey.currency0)).decimals(),
-            IERC20Metadata(Currency.unwrap(_poolKey.currency1)).decimals(),
+            Currency.unwrap(_poolKey.currency0),
+            Currency.unwrap(_poolKey.currency1),
             ORACLE_INVERTED,
             ORACLE_MAX_AGE
         );
