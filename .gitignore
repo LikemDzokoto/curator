@@ -18,3 +18,5 @@ Thumbs.db
 !.env.example
 .claude/skills/
 
+cache/
+broadcast/
