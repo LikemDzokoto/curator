@@ -357,19 +357,53 @@ contract MandatePassiveTest is PassiveBase {
         assertGt(h.slotAt(0).liquidity, f0.liquidity);
     }
 
-    function test_U40_aPriceThatWasPushedInTheBlockIsNotAddedAt() public {
+    function test_U40_aPushInTheBlockRevertsTheWholeFallbackAndTouchesNothing() public {
         _stage();
         _silence(1);
         swap(key, true, -500e18, ZERO_BYTES); // first swap of the block: the open is tick 0, spot is pushed far below
         assertLt(_spot(), -151, "pushed past the band");
+        bytes32 before_ = _full();
+        Slot memory s1 = h.slotAt(1);
+        Slot memory s2 = h.slotAt(2);
+        vm.expectPartialRevert(PriceGuard.PriceOutOfBand.selector);
+        _fallback();
+        assertEq(_full(), before_, "nothing changed");
+        assertEq(h.slotAt(1).liquidity, s1.liquidity);
+        assertEq(h.slotAt(2).liquidity, s2.liquidity);
+        assertGt(s1.liquidity, 0);
+        assertFalse(h.passive());
+        assertFalse(h.needsRedeploy());
+    }
+
+    function test_U40_aPushInAnEarlierBlockThatLeftSpotInsideTheBandStillRemoves() public {
+        _stage();
+        _silence(1);
+        swap(key, true, -3e18, ZERO_BYTES);
+        vm.roll(block.number + 1);
+        feed.updateAnswer(1e8);
         Slot memory f0 = h.slotAt(0);
         _fallback();
-        assertEq(h.slotAt(0).liquidity, f0.liquidity, "no liquidity is added at a pushed price");
         _noLiquidity123();
-        assertTrue(h.needsRedeploy());
-        // redeploy is refused while the pushed price stands, and in the next block while the open is still pushed
-        vm.expectRevert();
-        h.redeployPassive();
+        assertGt(h.slotAt(0).liquidity, f0.liquidity);
+        assertFalse(h.needsRedeploy());
+    }
+
+    function test_U40_aStarvedGuardCallNeverSucceedsWhileSkippingTheAdd() public {
+        _stage();
+        _silence(1);
+        uint256 snap = vm.snapshotState();
+        Slot memory f0 = h.slotAt(0);
+        for (uint256 g = 150_000; g <= 2_400_000; g += 150_000) {
+            vm.revertToState(snap);
+            vm.prank(ANYONE);
+            try h.fallbackToPassive{gas: g}() {
+                assertGt(h.slotAt(0).liquidity, f0.liquidity, "succeeded without the add");
+                assertFalse(h.needsRedeploy(), "succeeded and silently skipped the add");
+                _noLiquidity123();
+            } catch {
+                assertFalse(h.passive(), "a revert leaves nothing");
+            }
+        }
     }
 
     function test_U40_redeployWithNothingToRedeployReverts() public {
@@ -679,6 +713,24 @@ contract MandatePassiveHostileCuratorTest is PassiveBase {
 contract MandatePassiveFuzzTest is PassiveBase {
     function setUp() public {
         _boot(_mandate(2000, 60_000));
+    }
+
+    function testFuzz_passive_aPushedPriceRevertsAndAnUnpushedOneDoesNot(uint64 amount, bool zeroForOne) public {
+        _stage();
+        _silence(1);
+        int256 amt = -int256(uint256(bound(amount, 1e12, 600e18)));
+        swap(key, zeroForOne, amt, ZERO_BYTES);
+        int24 moved = _spot();
+        bool pushed = moved > 150 || moved < -150;
+        bytes32 before_ = _full();
+        if (pushed) {
+            vm.expectPartialRevert(PriceGuard.PriceOutOfBand.selector);
+            _fallback();
+            assertEq(_full(), before_);
+        } else {
+            _fallback();
+            _noLiquidity123();
+        }
     }
 
     function testFuzz_passive_fallbackConservesValueAndOnlyGrowsTheFloor(

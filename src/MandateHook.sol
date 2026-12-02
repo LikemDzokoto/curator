@@ -447,12 +447,18 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         poolManager.unlock(abi.encode(uint8(a), bytes("")));
     }
 
-    /// @dev Fallback and redeploy, inside the unlock: poke, then the price guard, then slots 1 to 3 out (always) and the idle
+    /// @dev Fallback and redeploy, inside the unlock: poke, a spot-vs-block-open check (a same-block push reverts with
+    /// `PriceOutOfBand`, so the removal never realises a pushed price), then the price guard, then slots 1 to 3 out (always) and the idle
     /// into the floor (only if the guard passed). A failing guard (band, stale or invalid oracle) skips the add in a
     /// fallback and reverts a redeploy. The `catch` cannot be steered by gas: if the guard's call ran out of gas, the
     /// 1/64 left could not pay for the removals and the add, so the whole call would revert instead.
     function _passive(bool redeploy) internal {
         _pokeAll();
+        // Removal is spot-vs-open only (no oracle, so a dead feed still lets it run): a same-block push reverts the call.
+        if (block.number == openBlock) {
+            (, int24 spot,,) = StateLibrary.getSlot0(poolManager, _poolId);
+            PriceGuard.checkSpot(spot, openTick, PRICE_BAND_TICKS);
+        }
         bool ok = true;
         try this.checkPriceGuard() {}
         catch {

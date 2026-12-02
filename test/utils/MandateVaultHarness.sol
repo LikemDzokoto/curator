@@ -36,7 +36,6 @@ contract MandateVaultHarness is MandateHook {
     function _dispatch(uint8 action, bytes memory args) internal override returns (bytes memory) {
         if (action != ADD_TO_SLOT) return super._dispatch(action, args);
         (uint256 i, int24 lower, int24 upper, uint128 liquidity) = abi.decode(args, (uint256, int24, int24, uint128));
-        _pokeAll();
         Slot storage s = _slots[i];
         if (s.liquidity == 0) {
             s.tickLower = lower;
@@ -55,9 +54,5 @@ contract MandateVaultHarness is MandateHook {
     /// Test only: the next ADD_TO_SLOT pays nothing, to show the PoolManager refuses an unsettled delta.
     function skipSettleNext() external {
         _skipSettle = true;
-    }
-
-    function resolveForTest(BalanceDelta d) external {
-        _resolve(d);
     }
 }
