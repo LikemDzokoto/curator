@@ -22,3 +22,18 @@ struct Mandate {
     uint16 perfFeeBps; // curator share of new positive receipt highs
     uint32 receiptWindow; // seconds before a receipt can settle
 }
+
+/// @notice One of the hook's four owned positions in the bound pool (spec 5.1). Slot 0 is the full-range floor,
+/// slots 1 to 3 are curator ranges. The pool-side salt of slot `i` is `bytes32(i)`. Empty means `liquidity == 0`.
+struct Slot {
+    int24 tickLower;
+    int24 tickUpper;
+    uint128 liquidity;
+}
+
+/// @notice Per-epoch track record (spec 10). MINIMAL for now: only the fees collected by pokes.
+/// Ticket 15 adds the rest (rebalances, movedBps, nav per share start, peak and last, drawdown, receiptsSettled).
+struct EpochStats {
+    uint256 fees0; // fees collected into idle0 by pokes in this epoch
+    uint256 fees1; // fees collected into idle1 by pokes in this epoch
+}

@@ -38,3 +38,11 @@ Nested submodules exceed the Windows path limit inside a git worktree. Install w
 - **Staleness** is `updatedAt + oracleMaxAge >= block.timestamp`, so an answer exactly `oracleMaxAge` old is fresh; a future `updatedAt` is not stale.
 - **F-2 reference** is solmate's `wadLn` (ln price / ln 1.0001), a different algorithm from the library's integer sqrt plus `TickMath`.
 - **Mock:** `test/utils/MockV3Aggregator.sol` is tests only.
+
+## Ticket 8: unlock plumbing and poke
+
+- **Dispatcher.** `unlockCallback(bytes)` is `onlyPoolManager`, requires a bound pool (`PoolNotBound`), calls `_recordOpen()` for every action, then decodes `(uint8 action, bytes args)` and calls the virtual `_dispatch`. Unknown actions revert `UnknownAction(uint8)`. The callback is not itself `nonReentrant` (it runs inside an entry point that holds the guard); every fund-touching entry point (`poke()` now; deposit, withdraw, rebalance later) is `nonReentrant` (ReentrancyGuardTransient).
+- **Settle and take.** `_resolve(BalanceDelta)` is the one place a delta is closed: a debt is paid from idle (CurrencySettler: sync, transfer, settle; `InsufficientIdle` if idle is short), a credit is taken into idle. Idle therefore equals the hook's token balances.
+- **Slots and stats.** `Slot[4]` (tickLower, tickUpper, liquidity; salt `bytes32(i)`), `idle0/idle1`, minimal `EpochStats {fees0, fees1}` and `epochStats(epoch)`; epoch 0 starts at deployment (`startTime`). Ticket 15 extends the struct and adds the guarded checkpoint (marked EXTENSION POINT in `poke()`).
+- **Tests without a deposit path.** `test/utils/MandateVaultHarness.sol` adds one test-only unlock action (100) that adds liquidity to a slot from idle through `_resolve`. The gate is the real one (the hook's own calls skip it via `Hooks.noSelfCall`). The etch trick in `HookedPoolBase` stays for the older tests until ticket 9 replaces it with the real deposit.
+- **Pool bound first.** The bound check sits in the callback, so no action can run `_recordOpen()` against a zero pool id (steering note 5.1).
