@@ -10,14 +10,12 @@ import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.so
 import {V4Quoter} from "@uniswap/v4-periphery/src/lens/V4Quoter.sol";
 import {IV4Quoter} from "@uniswap/v4-periphery/src/interfaces/IV4Quoter.sol";
 import {HookedPoolBase} from "./utils/HookedPoolBase.sol";
-import {MandateHookHarness} from "./utils/MandateHookHarness.sol";
 
 /// beforeSwap: the block-open snapshot (spec 7.1), zero delta and no fee override, router quoting.
 contract MandateSwapTest is HookedPoolBase {
     using PoolIdLibrary for PoolKey;
 
-    int24 constant RANGE = 6000; // wide: about +-82% price, so fuzzed swaps stay inside the liquidity
-    int256 constant LIQ = 1000e18;
+    int24 constant RANGE = 887220; // full range for tick spacing 60, the same shape as the vault's slot 0
 
     PoolId id;
 
@@ -25,7 +23,7 @@ contract MandateSwapTest is HookedPoolBase {
         _setUpHook();
         key = _bindAt(SQRT_PRICE_1_1);
         id = key.toId();
-        _seedHooked(key, -RANGE, RANGE, LIQ);
+        _seedDeposit(5000e18); // 1000e18 of full-range liquidity in slot 0
         vm.roll(100);
     }
 
@@ -37,7 +35,7 @@ contract MandateSwapTest is HookedPoolBase {
 
     function test_U7_firstSwapOfBlockStoresPreSwapTick() public {
         int24 before_ = _tick();
-        assertEq(hook.openBlock(), 0, "nothing recorded yet");
+        assertEq(hook.openBlock(), 1, "only the seed deposit's block is recorded");
         swap(key, true, -50e18, ZERO_BYTES);
         int24 after_ = _tick();
         emit log_named_int("pre-swap tick", before_);
@@ -102,7 +100,11 @@ contract MandateSwapTest is HookedPoolBase {
     function _unhookedTwin() internal returns (PoolKey memory k2) {
         k2 = PoolKey(currency0, currency1, FEE, SPACING, IHooks(address(0)));
         manager.initialize(k2, SQRT_PRICE_1_1);
-        modifyLiquidityRouter.modifyLiquidity(k2, ModifyLiquidityParams(-RANGE, RANGE, LIQ, 0), ZERO_BYTES);
+        modifyLiquidityRouter.modifyLiquidity(
+            k2,
+            ModifyLiquidityParams(-RANGE, RANGE, int256(uint256(StateLibrary.getLiquidity(manager, id))), 0),
+            ZERO_BYTES
+        );
     }
 
     function test_U8_hookedSwapEqualsUnhookedSwap_bothDirectionsBothModes() public {
@@ -206,41 +208,33 @@ contract MandateSwapTest is HookedPoolBase {
         }
     }
 
-    // ---- _recordOpen(): the hook's own actions skip beforeSwap, so later tickets call it directly ----
+    // ---- _recordOpen(): the hook's own actions skip beforeSwap, so every unlock (here a poke) records the open ----
 
-    function _useHarness() internal returns (MandateHookHarness h) {
-        _etchHarness();
-        h = MandateHookHarness(HOOK);
-    }
-
-    function test_recordOpen_firstCallOfBlockStoresCurrentTick() public {
-        MandateHookHarness h = _useHarness();
+    function test_recordOpenViaPoke_firstCallOfBlockStoresCurrentTick() public {
         swap(key, true, -50e18, ZERO_BYTES);
         vm.roll(block.number + 1);
         int24 t = _tick();
-        h.recordOpen();
-        assertEq(h.openTick(), t);
-        assertEq(h.openBlock(), block.number);
+        hook.poke();
+        assertEq(hook.openTick(), t);
+        assertEq(hook.openBlock(), block.number);
     }
 
-    function test_recordOpen_sameBlockLeavesOpenUnchanged() public {
-        MandateHookHarness h = _useHarness();
+    function test_recordOpenViaPoke_sameBlockLeavesOpenUnchanged() public {
         vm.roll(block.number + 1);
         int24 t = _tick();
-        h.recordOpen();
+        hook.poke();
         swap(key, true, -50e18, ZERO_BYTES); // moves the price; beforeSwap finds the block already recorded
-        h.recordOpen();
-        assertEq(h.openTick(), t);
+        hook.poke();
+        assertEq(hook.openTick(), t);
     }
 
-    function test_recordOpen_nextBlockUpdates() public {
-        MandateHookHarness h = _useHarness();
-        h.recordOpen();
+    function test_recordOpenViaPoke_nextBlockUpdates() public {
+        hook.poke();
         swap(key, true, -50e18, ZERO_BYTES);
         int24 moved = _tick();
         vm.roll(block.number + 1);
-        h.recordOpen();
-        assertEq(h.openTick(), moved);
-        assertEq(h.openBlock(), block.number);
+        hook.poke();
+        assertEq(hook.openTick(), moved);
+        assertEq(hook.openBlock(), block.number);
     }
 }

@@ -15,6 +15,13 @@ import {LPFeeLibrary} from "@uniswap/v4-core/src/libraries/LPFeeLibrary.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {BalanceDelta, BalanceDeltaLibrary} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
+import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
+import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
+import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
+import {LiquidityAmounts} from "@uniswap/v4-periphery/src/libraries/LiquidityAmounts.sol";
 import {CurrencySettler} from "@openzeppelin/uniswap-hooks/src/utils/CurrencySettler.sol";
 import {Mandate, Slot, EpochStats} from "./libraries/MandateTypes.sol";
 import {PriceGuard} from "./libraries/PriceGuard.sol";
@@ -23,17 +30,29 @@ import {MandateValidation} from "./libraries/MandateValidation.sol";
 /// @title MandateHook
 /// @notice Declares the four permissions the Mandate hook uses, holds the immutable Mandate and
 /// binds itself to exactly one pool. Only the vault may add liquidity, donations are refused, and
-/// every swap records the block-open tick. The vault, intents and receipts arrive in later tickets.
-contract MandateHook is BaseHook, ReentrancyGuardTransient {
+/// every swap records the block-open tick. It is also the vault: an ERC-20 share token whose holders own
+/// the floor, the curator slots and the idle balances pro rata. Deposits live here (the first deposit, then
+/// pro-rata in kind, both price-guarded); withdrawals, intents and receipts arrive in later tickets.
+contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
     using PoolIdLibrary for PoolKey;
     using CurrencyLibrary for Currency;
     using CurrencySettler for Currency;
+    using SafeERC20 for IERC20;
+    using SafeCast for uint256;
 
     /// @notice What the PoolManager asks the hook to do inside `unlock`. Encoded as a uint8 in the callback data,
     /// followed by that action's abi-encoded arguments. Later tickets append members (deposit, withdraw, ...).
     enum Action {
-        Poke
+        Poke,
+        DepositInitial,
+        Deposit
     }
+
+    /// @notice Shares burned to `DEAD` by the first deposit, so the share price can never be pushed to a level
+    /// where one wei of value rounds to zero shares (first-depositor inflation).
+    uint256 public constant MIN_SHARES = 1_000;
+    /// @notice Where the burned MIN_SHARES live. Nobody controls this address.
+    address public constant DEAD = address(0xdead);
 
     /// @notice The hook owns at most this many positions: slot 0 (floor) and slots 1 to 3 (curator ranges).
     uint256 public constant MAX_SLOTS = 4;
@@ -67,8 +86,27 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient {
     /// @notice An action would pay the PoolManager more than the hook's idle balance.
     error InsufficientIdle(address token, uint256 idle, uint256 needed);
 
+    /// @notice `depositInitial` is only for the first deposit: the vault already has shares.
+    error AlreadyInitialized();
+    /// @notice `deposit` needs existing shares to price against: make the first deposit with `depositInitial`.
+    error NotInitialized();
+    /// @notice The deposit would mint no shares (nothing deposited, or its value is not above MIN_SHARES).
+    error ZeroShares();
+    /// @notice The deposit would take nothing from the depositor: refuse free shares.
+    error ZeroDeposit();
+    /// @notice The deposit would cost more than the depositor's maximum.
+    error SlippageExceeded(uint256 used0, uint256 used1, uint256 max0, uint256 max1);
+    /// @notice The token delivered less than the amount asked (fee-on-transfer tokens are unsupported).
+    error TransferShortfall(address token, uint256 expected, uint256 received);
+    /// @notice Adding liquidity returned a credit, which only a bug could cause.
+    error UnexpectedCredit(int128 amount);
+
     /// @notice A poke came back with a debt, which a zero-delta modifyLiquidity never should.
     error NegativePokeDelta(int128 amount0, int128 amount1);
+
+    /// @notice `from` paid `amount0` and `amount1` and `to` received `shares` (for the first deposit, the shares
+    /// minted to `to`, not counting the MIN_SHARES burned).
+    event Deposited(address indexed from, address indexed to, uint256 shares, uint256 amount0, uint256 amount1);
 
     /// @notice Fees moved from the positions into idle by a poke (emitted only when something was collected).
     event FeesCollected(uint256 indexed epoch, uint256 fees0, uint256 fees1);
@@ -121,7 +159,10 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient {
     uint16 internal immutable PERF_FEE_BPS;
     uint32 internal immutable RECEIPT_WINDOW;
 
-    constructor(IPoolManager _poolManager, Mandate memory m, address _initializer) BaseHook(_poolManager) {
+    constructor(IPoolManager _poolManager, Mandate memory m, address _initializer)
+        BaseHook(_poolManager)
+        ERC20("Mandate Vault Share", "MVS")
+    {
         MandateValidation.validate(m);
         if (_initializer == address(0)) revert ZeroInitializer();
         initializer = _initializer;
@@ -271,10 +312,20 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient {
 
     /// @dev Route an action to its handler. Every handler starts with `_pokeAll()` (spec 5.2) except Poke, which is it.
     /// Virtual only so a test harness can add actions; the shipped contract reverts on anything else.
-    function _dispatch(uint8 action, bytes memory) internal virtual returns (bytes memory) {
+    function _dispatch(uint8 action, bytes memory args) internal virtual returns (bytes memory) {
         if (action == uint8(Action.Poke)) {
             (uint256 fees0, uint256 fees1) = _pokeAll();
             return abi.encode(fees0, fees1);
+        }
+        if (action == uint8(Action.DepositInitial)) {
+            (address payer, address to, uint256 a0, uint256 a1) = abi.decode(args, (address, address, uint256, uint256));
+            return abi.encode(_depositInitial(payer, to, a0, a1));
+        }
+        if (action == uint8(Action.Deposit)) {
+            (address payer, address to, uint256 shares, uint256 max0, uint256 max1) =
+                abi.decode(args, (address, address, uint256, uint256, uint256));
+            (uint256 used0, uint256 used1) = _deposit(payer, to, shares, max0, max1);
+            return abi.encode(used0, used1);
         }
         revert UnknownAction(action);
     }
@@ -288,9 +339,8 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient {
         for (uint256 i = 0; i < MAX_SLOTS; i++) {
             Slot memory s = _slots[i];
             if (s.liquidity == 0) continue;
-            (BalanceDelta fees,) = poolManager.modifyLiquidity(
-                key, ModifyLiquidityParams(s.tickLower, s.tickUpper, 0, bytes32(i)), ""
-            );
+            (BalanceDelta fees,) =
+                poolManager.modifyLiquidity(key, ModifyLiquidityParams(s.tickLower, s.tickUpper, 0, bytes32(i)), "");
             total = total + fees;
         }
         // A zero-delta call on an existing position can only pay out, never charge: refuse a negative outright.
@@ -331,6 +381,151 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient {
         return idle;
     }
 
+    // ------------------------------------------------------------------------------------------------
+    // Deposits (spec 5.2). Nothing here can block a withdrawal: no pause, no deposit-only state.
+    // ------------------------------------------------------------------------------------------------
+
+    /// @notice The first deposit: takes `amount0` and `amount1` from the caller, places `floorBps` of each in slot 0
+    /// as full-range liquidity (the pool takes what the price ratio allows; the remainder stays idle), keeps the
+    /// rest idle, burns MIN_SHARES and mints the rest to `to`. Shares equal the deposit's value at the guarded
+    /// block-open price, in token1 terms scaled to 18 decimals. Reverts while the price guard fails.
+    function depositInitial(uint256 amount0, uint256 amount1, address to) external nonReentrant returns (uint256) {
+        if (!bound) revert PoolNotBound();
+        bytes memory args = abi.encode(msg.sender, to, amount0, amount1);
+        return abi.decode(poolManager.unlock(abi.encode(uint8(Action.DepositInitial), args)), (uint256));
+    }
+
+    /// @notice A later deposit, pro rata in kind: buys `shares` by paying the same fraction of EVERY slot's
+    /// liquidity and of each idle balance, each rounded up against the depositor, so no existing holder is diluted.
+    /// Shares are never priced from a valuation. Reverts `SlippageExceeded` if the cost passes the maxima, and
+    /// while the price guard fails. Returns the tokens paid.
+    function deposit(uint256 shares, uint256 maxAmount0, uint256 maxAmount1, address to)
+        external
+        nonReentrant
+        returns (uint256 used0, uint256 used1)
+    {
+        if (!bound) revert PoolNotBound();
+        bytes memory args = abi.encode(msg.sender, to, shares, maxAmount0, maxAmount1);
+        return abi.decode(poolManager.unlock(abi.encode(uint8(Action.Deposit), args)), (uint256, uint256));
+    }
+
+    function _depositInitial(address payer, address to, uint256 a0, uint256 a1) internal returns (uint256 shares) {
+        if (totalSupply() != 0) revert AlreadyInitialized();
+        checkPriceGuard();
+        _pokeAll();
+
+        // Slot 0: floorBps of each amount, as full-range liquidity at the pool's spot price.
+        PoolKey memory key = _poolKey;
+        BalanceDelta delta = BalanceDeltaLibrary.ZERO_DELTA;
+        int24 lower = TickMath.minUsableTick(TICK_SPACING);
+        int24 upper = TickMath.maxUsableTick(TICK_SPACING);
+        (uint160 sqrtSpot,,,) = StateLibrary.getSlot0(poolManager, _poolId);
+        uint128 liquidity = LiquidityAmounts.getLiquidityForAmounts(
+            sqrtSpot,
+            TickMath.getSqrtPriceAtTick(lower),
+            TickMath.getSqrtPriceAtTick(upper),
+            a0 * FLOOR_BPS / 10_000,
+            a1 * FLOOR_BPS / 10_000
+        );
+        if (liquidity > 0) {
+            // A uint128 always fits an int256.
+            // forge-lint: disable-next-line(unsafe-typecast)
+            int256 liquidityDelta = int256(uint256(liquidity));
+            (delta,) =
+                poolManager.modifyLiquidity(key, ModifyLiquidityParams(lower, upper, liquidityDelta, bytes32(0)), "");
+            _slots[0] = Slot(lower, upper, liquidity);
+        }
+
+        // Shares: the deposit's value at the guarded block-open price, 18 decimals, minus the burned MIN_SHARES.
+        uint256 value = _scaleTo18(_valueInToken1(a0, a1, TickMath.getSqrtPriceAtTick(openTick)));
+        if (value <= MIN_SHARES) revert ZeroShares();
+        shares = value - MIN_SHARES;
+
+        _collect(key.currency0, payer, a0);
+        _collect(key.currency1, payer, a1);
+        idle0 += a0;
+        idle1 += a1;
+        _resolve(delta);
+
+        _mint(DEAD, MIN_SHARES);
+        _mint(to, shares);
+        emit Deposited(payer, to, shares, a0, a1);
+    }
+
+    function _deposit(address payer, address to, uint256 shares, uint256 max0, uint256 max1)
+        internal
+        returns (uint256 used0, uint256 used1)
+    {
+        uint256 supply = totalSupply();
+        if (supply == 0) revert NotInitialized();
+        if (shares == 0) revert ZeroShares();
+        checkPriceGuard();
+        _pokeAll(); // fees go to idle first, so the new holder pays for them like for any other asset
+
+        PoolKey memory key = _poolKey;
+        BalanceDelta delta = BalanceDeltaLibrary.ZERO_DELTA;
+        for (uint256 i = 0; i < MAX_SLOTS; i++) {
+            Slot storage s = _slots[i];
+            uint128 liquidity = s.liquidity;
+            if (liquidity == 0) continue;
+            uint128 add = FullMath.mulDivRoundingUp(liquidity, shares, supply).toUint128();
+            // A uint128 always fits an int256.
+            // forge-lint: disable-next-line(unsafe-typecast)
+            int256 liquidityDelta = int256(uint256(add));
+            (BalanceDelta d,) = poolManager.modifyLiquidity(
+                key, ModifyLiquidityParams(s.tickLower, s.tickUpper, liquidityDelta, bytes32(i)), ""
+            );
+            s.liquidity = liquidity + add;
+            delta = delta + d;
+        }
+        // The pool charges for the added liquidity (v4 rounds the amounts up); idle is bought at ceil as well.
+        used0 = _debt(delta.amount0()) + FullMath.mulDivRoundingUp(idle0, shares, supply);
+        used1 = _debt(delta.amount1()) + FullMath.mulDivRoundingUp(idle1, shares, supply);
+        if (used0 == 0 && used1 == 0) revert ZeroDeposit();
+        if (used0 > max0 || used1 > max1) revert SlippageExceeded(used0, used1, max0, max1);
+
+        _collect(key.currency0, payer, used0);
+        _collect(key.currency1, payer, used1);
+        idle0 += used0;
+        idle1 += used1;
+        _resolve(delta); // pays the pool's part out of idle; what is left over is the depositor's share of idle
+
+        _mint(to, shares);
+        emit Deposited(payer, to, shares, used0, used1);
+    }
+
+    /// @dev What the hook owes the pool for an add, as a positive number. An add never returns a credit.
+    function _debt(int128 amount) private pure returns (uint256) {
+        if (amount > 0) revert UnexpectedCredit(amount);
+        // amount <= 0 here, so -amount is a non-negative int128 (an int128.min debt is impossible: v4 caps it).
+        // forge-lint: disable-next-line(unsafe-typecast)
+        return uint256(uint128(-amount));
+    }
+
+    /// @dev Pull exactly `amount` of `currency` from `from` into the hook. A token that delivers anything else
+    /// (fee on transfer) is refused, because idle must equal the hook's balance.
+    function _collect(Currency currency, address from, uint256 amount) private {
+        if (amount == 0) return;
+        IERC20 token = IERC20(Currency.unwrap(currency));
+        uint256 before = token.balanceOf(address(this));
+        // `from` is always the external caller (msg.sender of deposit or depositInitial), never an arbitrary account.
+        // forge-lint: disable-next-line(arbitrary-send-erc20)
+        token.safeTransferFrom(from, address(this), amount);
+        uint256 got = token.balanceOf(address(this)) - before;
+        if (got != amount) revert TransferShortfall(address(token), amount, got);
+    }
+
+    /// @dev `a0 * P + a1` in token1 units with `P = sqrtP^2 / 2^192` (spec 5.4), rounded down.
+    function _valueInToken1(uint256 a0, uint256 a1, uint160 sqrtP) internal pure returns (uint256) {
+        return FullMath.mulDiv(FullMath.mulDiv(a0, sqrtP, 1 << 96), sqrtP, 1 << 96) + a1;
+    }
+
+    /// @dev Token1 units to 18 decimals (shares have 18 decimals).
+    function _scaleTo18(uint256 amountToken1) internal view returns (uint256) {
+        uint8 d = IERC20Metadata(Currency.unwrap(_poolKey.currency1)).decimals();
+        return d <= 18 ? amountToken1 * 10 ** (18 - d) : amountToken1 / 10 ** (d - 18);
+    }
+
     /// @notice The Chainlink price as a tick of this pool (spec 7.4): feed decimals read from the feed, token
     /// decimals from the pool's currencies, inversion and the staleness bound from the mandate. Reverts
     /// `OracleStale` or `OracleInvalid` on a bad answer. Read-only: it moves no funds and no withdrawal uses it.
@@ -347,8 +542,8 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient {
 
     /// @notice Runs the price guard (spec 7.2) as a read: reverts `PriceOutOfBand`, `OracleStale` or
     /// `OracleInvalid` if it would fail. If no swap or action has opened the current block yet, the open is the
-    /// spot tick (what `_recordOpen` would store), so only the oracle condition can fail. Nothing calls it
-    /// yet: deposits, rebalances, passive redeploy and settlement will, withdrawals never.
+    /// spot tick (what `_recordOpen` would store), so only the oracle condition can fail. Deposits call it;
+    /// rebalances, passive redeploy and settlement will; withdrawals never do.
     function checkPriceGuard() public view {
         (, int24 spot,,) = StateLibrary.getSlot0(poolManager, _poolId);
         int24 open = block.number == openBlock ? openTick : spot;

@@ -131,7 +131,7 @@ contract MandatePoolTest is HookedPoolBase {
     /// Seed liquidity and trade once so the fee growth is non-zero: a refused action must then leave real numbers alone.
     function _boundWithFees() internal returns (PoolKey memory k) {
         k = _bound();
-        _seedHooked(k, -120, 120, 100e18);
+        _seedDeposit(500e18); // 100e18 of full-range liquidity in slot 0
         swap(k, true, -1e17, ZERO_BYTES);
         swap(k, false, -1e17, ZERO_BYTES);
         (uint256 g0, uint256 g1) = _feeGrowth(k);

@@ -90,7 +90,11 @@ contract MandateVaultTest is VaultTestBase {
     function test_vault_payingMoreThanIdleReverts() public {
         vault.fundIdle(1e18, 1e18);
         // the pool asks for about 1.2e19 of token0 or token1 for this much liquidity; idle holds 1e18
-        vm.expectRevert(abi.encodeWithSelector(MandateHook.InsufficientIdle.selector, Currency.unwrap(currency0), 1e18, uint256(_needed0())));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                MandateHook.InsufficientIdle.selector, Currency.unwrap(currency0), 1e18, uint256(_needed0())
+            )
+        );
         vault.addToSlot(1, LOWER1, UPPER1, L_RANGE);
         assertEq(vault.idle0(), 1e18, "nothing booked");
         assertEq(_bal(currency0), 1e18);
@@ -239,7 +243,7 @@ contract MandateVaultTest is VaultTestBase {
     }
 
     function testFuzz_vault_dispatcherRejectsUnknownActions(uint8 action) public {
-        vm.assume(action != 0 && action != 100); // 0 is Poke, 100 is the harness-only action
+        vm.assume(action > 2 && action != 100); // 0 Poke, 1 DepositInitial, 2 Deposit, 100 harness-only
         vm.prank(address(manager));
         vm.expectRevert(abi.encodeWithSelector(MandateHook.UnknownAction.selector, action));
         vault.unlockCallback(abi.encode(action, bytes("")));
@@ -349,7 +353,8 @@ contract MandateReentrancyTest is VaultTestBase {
         MockERC20 other = new MockERC20("OTHER", "OTH", 18);
         evil.mint(address(this), 1e30);
         other.mint(address(this), 1e30);
-        (address a, address b) = address(evil) < address(other) ? (address(evil), address(other)) : (address(other), address(evil));
+        (address a, address b) =
+            address(evil) < address(other) ? (address(evil), address(other)) : (address(other), address(evil));
         currency0 = Currency.wrap(a);
         currency1 = Currency.wrap(b);
         key = _bindAt(SQRT_PRICE_1_1);

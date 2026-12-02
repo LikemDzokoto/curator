@@ -196,10 +196,9 @@ contract PriceGuardHookTest is HookedPoolBase {
     function setUp() public {
         vm.warp(1_000_000);
         _setUpHook();
-        deployCodeTo("MockV3Aggregator.sol", abi.encode(uint8(8), int256(1e8)), MandateFixtures.ORACLE);
-        feed = MockV3Aggregator(MandateFixtures.ORACLE);
+        feed = MockV3Aggregator(MandateFixtures.ORACLE); // deployed by _setUpHook: price 1, oracle tick 0
         k = _bindAt(SQRT_PRICE_1_1);
-        _seedHooked(k, -6000, 6000, 1000e18);
+        _seedDeposit(5000e18); // 1000e18 of full-range liquidity in slot 0
         vm.roll(100);
     }
 
