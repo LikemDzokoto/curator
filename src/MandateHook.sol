@@ -30,6 +30,7 @@ import {IntentSig} from "./libraries/IntentSig.sol";
 import {BoundsCheck} from "./libraries/BoundsCheck.sol";
 import {SlotOps} from "./libraries/SlotOps.sol";
 import {RebalanceOps} from "./libraries/RebalanceOps.sol";
+import {PassiveOps} from "./libraries/PassiveOps.sol";
 import {TokenOps} from "./libraries/TokenOps.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 
@@ -52,7 +53,9 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         DepositInitial,
         Deposit,
         Withdraw,
-        Rebalance
+        Rebalance,
+        Fallback,
+        Redeploy
     }
 
     /// @notice Shares burned to `DEAD` by the first deposit, so the share price can never be pushed to a level
@@ -153,6 +156,10 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     uint64 public lastCuratorActionAt;
     /// @notice True after the passive fallback (ticket 14); a rebalance executed by a returning curator clears it.
     bool public passive;
+    /// @notice True when a fallback emptied the curator slots but the price guard failed, so nothing was added to the
+    /// floor yet: idle waits for `redeployPassive`. Cleared by a redeploy, by a fallback that could place, or by a
+    /// rebalance (the returning curator owns idle again). Packs with the counters above.
+    bool public needsRedeploy;
 
     /// @notice A rebalance reverts `TooManyOpenReceipts` once this many receipts are open (also a churn cap).
     uint8 public constant MAX_OPEN_RECEIPTS = 8;
@@ -200,6 +207,16 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     error MoveBudgetExceeded(uint16 limit, uint256 attempted);
     /// @notice The move has no value (nothing to take from the source, or nav is zero): it would only burn a rebalance.
     error NothingToMove();
+
+    /// @notice The passive fallback ran, or a redeploy placed the idle: `redeployed` is true when the idle went into the
+    /// floor (the guard passed), false when the curator slots were only emptied and `needsRedeploy` is set.
+    event FellBackToPassive(uint256 at, bool redeployed);
+
+    /// @notice `fallbackToPassive` was called before the curator had been silent for `curatorTimeout` (measured from the
+    /// later of the last curator action and the deployment).
+    error CuratorNotSilent();
+    /// @notice `redeployPassive` was called when nothing waits for a redeploy.
+    error NothingToRedeploy();
 
     /// @notice The only address allowed to initialize the pool.
     address public immutable initializer;
@@ -400,6 +417,58 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         lastRebalanceAt = uint64(block.timestamp);
         lastCuratorActionAt = lastRebalanceAt;
         passive = false;
+        needsRedeploy = false;
+    }
+
+    /// @notice The passive fallback (spec section 8). Permissionless; takes no address or amount, so it can only re-range
+    /// the vault's own liquidity. Allowed once the curator has been silent MORE than `curatorTimeout` seconds, measured
+    /// from the later of `lastCuratorActionAt` and the deployment (spec: `block.timestamp > last + timeout`, so at exactly
+    /// the timeout it still reverts). Pokes, empties slots 1 to 3 into idle, and, if the price guard passes, adds all the idle
+    /// the floor can absorb to slot 0; if the guard fails it only removes and sets `needsRedeploy`. Sets `passive`. It may be
+    /// called again while passive and silent: it then re-places whatever idle has built up (fees), emptying nothing new.
+    /// It is not a rebalance: it spends no epoch budget and leaves the rebalance counters and interval clock alone.
+    function fallbackToPassive() external nonReentrant {
+        uint256 last = lastCuratorActionAt > startTime ? lastCuratorActionAt : startTime;
+        if (block.timestamp <= last + CURATOR_TIMEOUT) revert CuratorNotSilent();
+        _enter(Action.Fallback);
+    }
+
+    /// @notice Place the idle into the floor after a fallback that found the price guard failing. Permissionless, same
+    /// limits as the fallback. Reverts `NothingToRedeploy` unless `needsRedeploy` is set, and the price guard's own error
+    /// (`PriceOutOfBand`, `OracleStale`, `OracleInvalid`) while it still fails, changing nothing.
+    function redeployPassive() external nonReentrant {
+        if (!needsRedeploy) revert NothingToRedeploy();
+        _enter(Action.Redeploy);
+    }
+
+    /// @dev Open the unlock for a passive action. The unlock callback requires a bound pool and records the block open
+    /// before anything touches the pool (and neither entry point reads the pool before that), so both come first.
+    function _enter(Action a) private {
+        poolManager.unlock(abi.encode(uint8(a), bytes("")));
+    }
+
+    /// @dev Fallback and redeploy, inside the unlock: poke, a spot-vs-block-open check (a same-block push reverts with
+    /// `PriceOutOfBand`, so the removal never realises a pushed price), then the price guard, then slots 1 to 3 out (always) and the idle
+    /// into the floor (only if the guard passed). A failing guard (band, stale or invalid oracle) skips the add in a
+    /// fallback and reverts a redeploy. The `catch` cannot be steered by gas: if the guard's call ran out of gas, the
+    /// 1/64 left could not pay for the removals and the add, so the whole call would revert instead.
+    function _passive(bool redeploy) internal {
+        _pokeAll();
+        // Removal is spot-vs-open only (no oracle, so a dead feed still lets it run): a same-block push reverts the call.
+        if (block.number == openBlock) {
+            (, int24 spot,,) = StateLibrary.getSlot0(poolManager, _poolId);
+            PriceGuard.checkSpot(spot, openTick, PRICE_BAND_TICKS);
+        }
+        bool ok = true;
+        try this.checkPriceGuard() {}
+        catch {
+            if (redeploy) checkPriceGuard(); // raises the guard's own error, undoing the call
+            ok = false;
+        }
+        _resolve(PassiveOps.deploy(poolManager, _poolKey, _slots, idle0, idle1, TICK_SPACING, ok));
+        passive = true;
+        needsRedeploy = !ok;
+        emit FellBackToPassive(block.timestamp, ok);
     }
 
     /// @notice The pool this hook is bound to. All zero until the pool is initialized.
@@ -529,6 +598,10 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         if (action == uint8(Action.Rebalance)) {
             (uint256 receiptId, uint256 movedBps) = _move(abi.decode(args, (Rebalance)));
             return abi.encode(receiptId, movedBps);
+        }
+        if (action == uint8(Action.Fallback) || action == uint8(Action.Redeploy)) {
+            _passive(action == uint8(Action.Redeploy));
+            return "";
         }
         revert UnknownAction(action);
     }
