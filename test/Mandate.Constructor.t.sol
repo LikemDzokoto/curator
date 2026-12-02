@@ -179,15 +179,27 @@ contract MandateConstructorTest is Test {
         assertEq(_deploy(m).mandate().epochLength, 1);
     }
 
-    /// Zero is legitimate for these (no interval, settle at once, fallback at once, no moves) and divides nothing.
+    /// Zero is legitimate for these (no interval, settle at once, no moves) and divides nothing.
     function test_constructor_acceptsZeroForFieldsThatDivideNothing() public {
         Mandate memory m = MandateFixtures.defaultMandate();
         m.minRebalanceInterval = 0;
         m.receiptWindow = 0;
-        m.curatorTimeout = 0;
         m.maxMoveBpsPerEpoch = 0;
         m.maxTickShift = 0;
         MandateValidation.validate(m);
+    }
+
+    /// Zero would let anyone force passive mode the moment the vault opens (steering note 11).
+    function test_constructor_revertsWhenCuratorTimeoutIsZero() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.curatorTimeout = 0;
+        _expectRevertOnDeploy(m, MandateValidation.ZeroCuratorTimeout.selector);
+    }
+
+    function test_constructor_acceptsCuratorTimeoutOfOneSecond() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.curatorTimeout = 1;
+        assertEq(_deploy(m).mandate().curatorTimeout, 1);
     }
 
     /// A zero oracleMaxAge would make every deposit fail the staleness check (the spec gives no meaning to it).

@@ -127,3 +127,14 @@ Nested submodules exceed the Windows path limit inside a git worktree. Install w
 - **Size.** `MandateHook` is 21,797 B of 24,576 (headroom 2,779 B). A first version with the move inline in the hook was 22,875 B; the move now lives in the new public linked library `RebalanceOps` (which calls `SlotOps`, `Valuation` and `BoundsCheck`). Deploying needs `RebalanceOps` linked like the other libraries (Foundry deploys it automatically).
 - **Added errors** (list them in the README error table): `MoveBudgetExceeded(uint16 limit, uint256 attempted)`, `NothingToMove()`.
 
+
+## Ticket 14: passive fallback and redeploy
+
+- Size: MandateHook 22,941 B of 24,576 (1,635 B headroom; ticket 13 left 2,779 B). The liquidity work is in the new public linked library `PassiveOps` (remove slots 1 to 3, place idle into slot 0); the hook keeps two entry points, one internal handler and the flags.
+- Timing: spec section 8 says `block.timestamp > last + curatorTimeout`, so at exactly the timeout `fallbackToPassive` still reverts `CuratorNotSilent`, one second later it works. `last` is `max(lastCuratorActionAt, startTime)` (steering 18).
+- Calling `fallbackToPassive` again while passive and silent is allowed (not a revert): it re-places idle that built up (fees) and, if the guard now passes, clears `needsRedeploy`. It cannot take value: no address or amount argument.
+- A fallback is not a rebalance: no epoch budget, no rebalance count, no interval clock. A rebalance sets `passive = false` and `needsRedeploy = false`.
+- `redeployPassive` reverts `NothingToRedeploy` unless `needsRedeploy`; while the guard fails it reverts with the guard's own error and changes nothing.
+- If the fallback finds the guard passing, the floor usually absorbs all idle at spot, so a returning curator has only later idle (fees) to move; the floor stays untouchable by the curator.
+- `ZeroCuratorTimeout` joins MandateValidation (steering 11).
+- Extra errors beyond spec section 11 for the README table: `NothingToRedeploy`, `ZeroCuratorTimeout`.

@@ -19,6 +19,9 @@ library MandateValidation {
     /// @notice oracleMaxAge of zero fails every price-guard read (nothing is newer than "now"), so deposits could never succeed.
     error ZeroOracleMaxAge();
 
+    /// @notice curatorTimeout of zero would let anyone force the passive fallback the moment the vault opens, which defeats the curator.
+    error ZeroCuratorTimeout();
+
     uint16 internal constant MAX_FLOOR_BPS = 10_000;
     uint16 internal constant MAX_PERF_FEE_BPS = 5_000; // builder's choice of cap (spec section 4)
 
@@ -36,5 +39,6 @@ library MandateValidation {
         if (m.perfFeeBps > MAX_PERF_FEE_BPS) revert PerfFeeTooHigh();
         if (m.epochLength == 0) revert ZeroEpochLength();
         if (m.oracleMaxAge == 0) revert ZeroOracleMaxAge();
+        if (m.curatorTimeout == 0) revert ZeroCuratorTimeout();
     }
 }
