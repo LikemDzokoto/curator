@@ -29,6 +29,7 @@ import {Valuation} from "./libraries/Valuation.sol";
 import {IntentSig} from "./libraries/IntentSig.sol";
 import {BoundsCheck} from "./libraries/BoundsCheck.sol";
 import {SlotOps} from "./libraries/SlotOps.sol";
+import {RebalanceOps} from "./libraries/RebalanceOps.sol";
 import {TokenOps} from "./libraries/TokenOps.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 
@@ -50,7 +51,8 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         Poke,
         DepositInitial,
         Deposit,
-        Withdraw
+        Withdraw,
+        Rebalance
     }
 
     /// @notice Shares burned to `DEAD` by the first deposit, so the share price can never be pushed to a level
@@ -145,11 +147,18 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     /// @notice Decision Receipts opened and not yet settled (spec 6.3: the cap is MAX_OPEN_RECEIPTS). Receipts arrive
     /// in milestone 3, which increments it when one opens and decrements it when one settles.
     uint16 public openReceipts;
+    /// @notice When the curator last acted (a rebalance executed); 0 until the first one, so the passive fallback
+    /// (ticket 14) measures the curator's silence from `max(lastCuratorActionAt, startTime)`. Keeping the
+    /// constructor free of storage writes keeps the mandate out of storage (AC-2.8). Packs with the counters above.
+    uint64 public lastCuratorActionAt;
+    /// @notice True after the passive fallback (ticket 14); a rebalance executed by a returning curator clears it.
+    bool public passive;
 
     /// @notice A rebalance reverts `TooManyOpenReceipts` once this many receipts are open (also a churn cap).
     uint8 public constant MAX_OPEN_RECEIPTS = 8;
 
-    /// @notice Emitted by a successful rebalance (ticket 13 emits it, from the end of `executeRebalance`).
+    /// @notice Emitted by a successful rebalance, last of all (spec 6.2 step 10). `valueMovedBps` is this move's value
+    /// as bps of NAV (rounded up); `receiptId` is 0 until receipts exist (milestone 3).
     event RebalanceExecuted(
         uint64 indexed nonce,
         address indexed executor,
@@ -187,8 +196,10 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     error TooSoon(uint256 earliest, uint256 nowTs);
     /// @notice MAX_OPEN_RECEIPTS receipts are already open.
     error TooManyOpenReceipts(uint8 limit, uint16 open);
-    /// @notice The liquidity move of a rebalance (spec 6.2 steps 3 to 10) is not built yet: ticket 13 replaces it.
-    error RebalanceMoveNotBuilt();
+    /// @notice The epoch's value moved, as bps of NAV, would pass `maxMoveBpsPerEpoch` (spec 6.3 part B).
+    error MoveBudgetExceeded(uint16 limit, uint256 attempted);
+    /// @notice The move has no value (nothing to take from the source, or nav is zero): it would only burn a rebalance.
+    error NothingToMove();
 
     /// @notice The only address allowed to initialize the pool.
     address public immutable initializer;
@@ -324,10 +335,10 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         _recordOpen();
         _verifyIntent(r, sig);
         _checkBounds(r);
-        // TICKET 13 PLUGS IN BELOW: `_executeMove` is spec 6.2 steps 3 to 10 (poke, price guard, remove, epoch budget
-        // check = 6.3 part B, add, receipt, settle, RebalanceExecuted). `_afterRebalance` is the counter part of step 9.
-        receiptId = _executeMove(r);
-        _afterRebalance();
+        uint256 movedBps;
+        (receiptId, movedBps) = _executeMove(r);
+        _afterRebalance(movedBps);
+        emit RebalanceExecuted(r.nonce, msg.sender, r.fromSlot, r.toSlot, r.tickLower, r.tickUpper, movedBps, receiptId);
     }
 
     /// @dev Every static bound of spec 6.3 part A, before the pool is touched. Reads state, writes none.
@@ -343,24 +354,52 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         );
     }
 
-    /// @dev Spec 6.2 steps 3 to 10 minus the counters. Ticket 13 replaces this body. Until then it reverts, so the
-    /// shipped hook can never record a rebalance that moved nothing. Virtual only so a test harness can stand in.
-    function _executeMove(Rebalance calldata) internal virtual returns (uint256) {
-        _moveNotBuilt();
+    /// @dev Spec 6.2 steps 3 to 8, all inside one `unlock` (the callback validates the action). Returns the receipt id
+    /// and this move's value in bps of NAV.
+    function _executeMove(Rebalance calldata r) internal returns (uint256, uint256) {
+        return abi.decode(poolManager.unlock(abi.encode(uint8(Action.Rebalance), abi.encode(r))), (uint256, uint256));
+    }
+
+    /// @dev The move itself, inside the unlock. Order is the spec's: poke (3), price guard (4), take the liquidity
+    /// out (5), epoch budget (6), put it into the target range (7), receipt (8), settle the net delta once (9).
+    /// Every revert undoes all of it. Valuation uses the block-open price only (spec 7.3) and never `nav()`.
+    /// What the new range cannot absorb at spot stays in idle: the hook never swaps.
+    function _move(Rebalance memory r) internal returns (uint256 receiptId, uint256 movedBps) {
+        _pokeAll(); // step 3: fees reach idle (and the nav below) before anything moves
+        checkPriceGuard(); // step 4: PriceOutOfBand / OracleStale / OracleInvalid, before any liquidity moves
+        BalanceDelta delta; // steps 5 to 7: source out, budget (part B), target in
+        (delta, movedBps) = RebalanceOps.move(
+            poolManager,
+            _poolKey,
+            _slots,
+            _epochStats[currentEpoch()],
+            r,
+            RebalanceOps.Ctx(idle0, idle1, openTick, MAX_MOVE_BPS_PER_EPOCH)
+        );
+        receiptId = _openReceipt(r); // step 8
+        _resolve(delta); // step 9: one settle and take for the net delta
+    }
+
+    /// @dev RECEIPT HOOK POINT (spec 6.2 step 8, ticket 18). Receipts arrive in milestone 3: this is where the
+    /// Decision Receipt for the move is opened (dust positions, fee-growth snapshot). No receipt exists yet, so it
+    /// returns id 0 and records nothing.
+    function _openReceipt(Rebalance memory) internal pure returns (uint256 receiptId) {
         return 0;
     }
 
-    function _moveNotBuilt() private pure {
-        revert RebalanceMoveNotBuilt();
-    }
-
-    /// @dev Spec 6.2 step 9, counters: the epoch's rebalance count and the time of the last rebalance. (The nonce was
-    /// consumed by `_verifyIntent`.) Ticket 13 adds `movedBps`, `lastCuratorActionAt` and `passive = false` here.
-    function _afterRebalance() internal {
-        _epochStats[currentEpoch()].rebalances += 1;
+    /// @dev Spec 6.2 step 9, counters: the epoch's rebalance count and moved bps, the time of the last rebalance and
+    /// of the curator's last action, and the vault leaves passive mode. (The nonce was consumed by `_verifyIntent`.)
+    function _afterRebalance(uint256 movedBps) internal {
+        EpochStats storage e = _epochStats[currentEpoch()];
+        e.rebalances += 1;
+        // checkBudget kept the epoch total within maxMoveBpsPerEpoch (a uint16), so it fits a uint32.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        e.movedBps += uint32(movedBps);
         // Timestamps fit in uint64 for the life of any chain.
         // forge-lint: disable-next-line(unsafe-typecast)
         lastRebalanceAt = uint64(block.timestamp);
+        lastCuratorActionAt = lastRebalanceAt;
+        passive = false;
     }
 
     /// @notice The pool this hook is bound to. All zero until the pool is initialized.
@@ -486,6 +525,10 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
                 abi.decode(args, (address, address, uint256, uint256, uint256));
             (uint256 out0, uint256 out1) = _withdraw(owner, to, shares, min0, min1);
             return abi.encode(out0, out1);
+        }
+        if (action == uint8(Action.Rebalance)) {
+            (uint256 receiptId, uint256 movedBps) = _move(abi.decode(args, (Rebalance)));
+            return abi.encode(receiptId, movedBps);
         }
         revert UnknownAction(action);
     }
