@@ -13,7 +13,7 @@ Installed with `forge install foundry-rs/forge-std` and `forge install OpenZeppe
 | solmate (via v4-core) | `lib/uniswap-hooks/lib/v4-core/lib/solmate` | `4b47a19038b798b4a33d9749d25e570443520647` |
 | forge-std | `lib/forge-std` | `f3dae6e6ee381f25eb6a246f7da9b85c91a68219` (v1.17.0) |
 
-Note: the commits above are what the v1.2.1 tag pins; they differ from the newer v4-core and v4-periphery heads the build kit's reference was verified against, so API facts are re-checked against these sources.
+Note: the pinned v4-core is v4.0.0 plus 19 commits (`d153b048`). The commits above are what the v1.2.1 tag pins; they differ from the newer v4-core and v4-periphery heads the build kit's reference was verified against, so API facts are re-checked against these sources.
 
 ## Toolchain
 
