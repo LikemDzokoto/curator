@@ -13,6 +13,8 @@ import {PriceGuard} from "../src/libraries/PriceGuard.sol";
 import {HookedPoolBase} from "./utils/HookedPoolBase.sol";
 import {MandateFixtures} from "./utils/MandateFixtures.sol";
 import {MockV3Aggregator} from "./utils/MockV3Aggregator.sol";
+import {lensOf} from "./utils/LensHelper.sol";
+import {MandateLens} from "../src/MandateLens.sol";
 
 /// External wrapper so expectRevert sees library reverts.
 contract PriceGuardHarness {
@@ -207,15 +209,16 @@ contract PriceGuardHookTest is HookedPoolBase {
     }
 
     function test_U9_hookOracleTickReadsTheFeed() public {
-        assertEq(hook.oracleTick(), 0, "18/18 at price 1");
+        assertEq(lensOf(hook).oracleTick(), 0, "18/18 at price 1");
         feed.updateAnswer(4e8);
-        assertApproxEqAbs(hook.oracleTick(), 13863, 1);
+        assertApproxEqAbs(lensOf(hook).oracleTick(), 13863, 1);
     }
 
     function test_oracleTick_revertsBeforeBinding() public {
         _deployHookAt(SCRATCH, address(this));
+        MandateLens lens_ = lensOf(MandateHook(SCRATCH)); // built before expectRevert
         vm.expectRevert(MandateHook.PoolNotBound.selector);
-        MandateHook(SCRATCH).oracleTick();
+        lens_.oracleTick();
     }
 
     function test_guard_passesWhenQuietAndAtOracle() public view {
@@ -261,7 +264,8 @@ contract PriceGuardHookTest is HookedPoolBase {
     function test_guard_deadOracleDoesNotBlockSwaps() public {
         feed.updateAnswer(0);
         swap(k, true, -1e18, ZERO_BYTES);
+        MandateLens lens_ = lensOf(hook); // built before expectRevert
         vm.expectRevert(abi.encodeWithSelector(PriceGuard.OracleInvalid.selector, int256(0), block.timestamp));
-        hook.oracleTick();
+        lens_.oracleTick();
     }
 }

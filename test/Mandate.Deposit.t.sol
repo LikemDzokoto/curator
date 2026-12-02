@@ -21,6 +21,7 @@ import {Slot, Mandate} from "../src/libraries/MandateTypes.sol";
 import {VaultTestBase} from "./utils/VaultTestBase.sol";
 import {MandateFixtures} from "./utils/MandateFixtures.sol";
 import {MockV3Aggregator} from "./utils/MockV3Aggregator.sol";
+import {lensOf} from "./utils/LensHelper.sol";
 
 /// Deposits (ticket 9): the first deposit, pro-rata deposits in kind, and the price guard in front of both.
 contract MandateDepositTest is VaultTestBase {
@@ -231,7 +232,7 @@ contract MandateDepositTest is VaultTestBase {
     function test_AC_2_7_depositAt151TicksFromOracleRevertsAndChangesNothing() public {
         _initial();
         feed.updateAnswer(ANSWER_TICK_151);
-        assertEq(vault.oracleTick(), 151, "the oracle is 151 ticks above the pool (tick 0)");
+        assertEq(lensOf(vault).oracleTick(), 151, "the oracle is 151 ticks above the pool (tick 0)");
         Snap memory before_ = _snap(BOB);
         vm.prank(BOB);
         vm.expectRevert(abi.encodeWithSelector(PriceGuard.PriceOutOfBand.selector, uint24(151), uint24(150)));
@@ -243,7 +244,7 @@ contract MandateDepositTest is VaultTestBase {
     function test_AC_2_7_belowTheOracleTooAt151Reverts() public {
         _initial();
         feed.updateAnswer(ANSWER_TICK_NEG_151);
-        assertEq(vault.oracleTick(), -151);
+        assertEq(lensOf(vault).oracleTick(), -151);
         vm.prank(BOB);
         vm.expectRevert(abi.encodeWithSelector(PriceGuard.PriceOutOfBand.selector, uint24(151), uint24(150)));
         vault.deposit(100e18, type(uint256).max, type(uint256).max, BOB);
@@ -252,12 +253,12 @@ contract MandateDepositTest is VaultTestBase {
     function test_AC_2_7_bandIsInclusiveAt150() public {
         _initial();
         feed.updateAnswer(ANSWER_TICK_150);
-        assertEq(vault.oracleTick(), 150);
+        assertEq(lensOf(vault).oracleTick(), 150);
         vm.prank(BOB);
         vault.deposit(100e18, type(uint256).max, type(uint256).max, BOB);
         assertEq(vault.balanceOf(BOB), 100e18);
         feed.updateAnswer(ANSWER_TICK_NEG_150);
-        assertEq(vault.oracleTick(), -150);
+        assertEq(lensOf(vault).oracleTick(), -150);
         vm.prank(BOB);
         vault.deposit(100e18, type(uint256).max, type(uint256).max, BOB);
         assertEq(vault.balanceOf(BOB), 200e18);
@@ -668,7 +669,7 @@ contract MandateDepositTokensTest is HookedPoolBase {
         manager.initialize(k, SQRT_PRICE_1_1);
         lo.approve(SCRATCH, type(uint256).max);
         hi.approve(SCRATCH, type(uint256).max);
-        assertEq(h.oracleTick(), 0, "oracle and pool agree");
+        assertEq(lensOf(h).oracleTick(), 0, "oracle and pool agree");
     }
 
     function _firstDepositShares(uint8 decA, uint8 decB)

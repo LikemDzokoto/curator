@@ -14,6 +14,7 @@ import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {HookMiner} from "@uniswap/v4-periphery/src/utils/HookMiner.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {MandateHook} from "../src/MandateHook.sol";
+import {MandateLens, IMandateHook} from "../src/MandateLens.sol";
 import {Mandate} from "../src/libraries/MandateTypes.sol";
 import {PriceGuard} from "../src/libraries/PriceGuard.sol";
 import {MockV3Aggregator} from "../test/utils/MockV3Aggregator.sol";
@@ -43,6 +44,7 @@ contract Deploy is Script {
     struct Deployment {
         address poolManager;
         address hook;
+        address lens;
         address usdc;
         address weth;
         address aggregator;
@@ -125,13 +127,15 @@ contract Deploy is Script {
 
         d.poolId = key.toId();
         (, d.poolTick,,) = StateLibrary.getSlot0(IPoolManager(d.poolManager), d.poolId);
-        // Now bound: read the hook's own view and compare.
-        d.oracleTick = MandateHook(mined).oracleTick();
+        // The read-only views live in the stateless lens (steering 21), which the frontend reads from deployments/<chainId>.json.
+        d.lens = address(new MandateLens(IMandateHook(mined)));
+        // Now bound: read the lens's oracle view and compare.
+        d.oracleTick = MandateLens(d.lens).oracleTick();
         int256 diff = int256(d.poolTick) - int256(d.oracleTick);
         uint256 dist = uint256(diff < 0 ? -diff : diff);
         console.log("oracleInverted:", d.oracleInverted);
         console.log("pool tick:", vm.toString(int256(d.poolTick)));
-        console.log("oracle tick (hook view):", vm.toString(int256(d.oracleTick)));
+        console.log("oracle tick (lens view):", vm.toString(int256(d.oracleTick)));
         console.log("difference (ticks):", dist);
         require(dist <= m.priceBandTicks, "Deploy: pool is not at the oracle tick");
         require(MandateHook(mined).bound(), "Deploy: hook did not bind");
@@ -177,6 +181,7 @@ contract Deploy is Script {
         string memory k = "deployment";
         vm.serializeUint(k, "chainId", block.chainid);
         vm.serializeAddress(k, "hook", d.hook);
+        vm.serializeAddress(k, "lens", d.lens);
         vm.serializeAddress(k, "poolManager", d.poolManager);
         vm.serializeAddress(k, "usdc", d.usdc);
         vm.serializeAddress(k, "weth", d.weth);

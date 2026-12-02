@@ -16,6 +16,7 @@ import {PriceGuard} from "../src/libraries/PriceGuard.sol";
 import {HookedPoolBase} from "./utils/HookedPoolBase.sol";
 import {MandateFixtures} from "./utils/MandateFixtures.sol";
 import {MockV3Aggregator} from "./utils/MockV3Aggregator.sol";
+import {lensOf} from "./utils/LensHelper.sol";
 
 /// The real liquidity move of `executeRebalance` (ticket 13, spec 6.2 steps 3 to 10 and 6.3 part B).
 ///
@@ -438,9 +439,9 @@ contract MandateMoveTest is MoveBase {
 
     function test_move_navBeforeAndAfterAreEqualWithinAWei() public {
         _slotOne();
-        uint256 navBefore = h.nav();
+        uint256 navBefore = lensOf(h).nav();
         _move(1, 2, 0, 1200, 5000);
-        uint256 navAfter = h.nav();
+        uint256 navAfter = lensOf(h).nav();
         assertLe(navAfter, navBefore);
         assertLe(navBefore - navAfter, 2 * DUST, "nav (token1 at the open price) moved by rounding only");
     }
@@ -514,22 +515,22 @@ contract MandateMoveTest is MoveBase {
 
     function test_AC_4_4_aRebalanceWhenThePoolIs151TicksFromTheOracleRevertsPriceOutOfBand() public {
         feed.updateAnswer(ANSWER_TICK_NEG_151); // oracle tick T = -151; the pool is at T + 151
-        assertEq(h.oracleTick(), -151);
+        assertEq(lensOf(h).oracleTick(), -151);
         _expectRefused(_intent(IDLE, 1, -600, 600, 2500), _bandErr(151));
         feed.updateAnswer(ANSWER_TICK_151);
-        assertEq(h.oracleTick(), 151);
+        assertEq(lensOf(h).oracleTick(), 151);
         _expectRefused(_intent(IDLE, 1, -600, 600, 2500), _bandErr(151));
     }
 
     function test_AC_4_9_exactly150TicksFromTheOraclePassesWithEightAndWithEighteenFeedDecimals() public {
         // 8 decimals: both sides of the band
         feed.updateAnswer(ANSWER_TICK_NEG_150);
-        assertEq(h.oracleTick(), -150);
+        assertEq(lensOf(h).oracleTick(), -150);
         _move(IDLE, 1, -600, 600, 1000);
         assertEq(h.curatorNonce(), 1);
         vm.warp(block.timestamp + 1 hours);
         feed.updateAnswer(ANSWER_TICK_150);
-        assertEq(h.oracleTick(), 150);
+        assertEq(lensOf(h).oracleTick(), 150);
         _move(IDLE, 1, -600, 600, 1000);
         assertEq(h.curatorNonce(), 2);
 
@@ -537,7 +538,7 @@ contract MandateMoveTest is MoveBase {
         vm.warp(block.timestamp + 1 hours);
         deployCodeTo("MockV3Aggregator.sol", abi.encode(uint8(18), ANSWER_TICK_150 * 1e10), MandateFixtures.ORACLE);
         assertEq(MockV3Aggregator(MandateFixtures.ORACLE).decimals(), 18);
-        assertEq(h.oracleTick(), 150, "18 decimal feed, same tick");
+        assertEq(lensOf(h).oracleTick(), 150, "18 decimal feed, same tick");
         _move(IDLE, 1, -600, 600, 1000);
         assertEq(h.curatorNonce(), 3);
         // and one tick further fails with 18 decimals too

@@ -13,6 +13,8 @@ import {VaultTestBase} from "./utils/VaultTestBase.sol";
 import {MandateFixtures} from "./utils/MandateFixtures.sol";
 import {MockV3Aggregator} from "./utils/MockV3Aggregator.sol";
 import {RevertingContract, GarbageFeed} from "./utils/BadFeeds.sol";
+import {lensOf} from "./utils/LensHelper.sol";
+import {MandateLens} from "../src/MandateLens.sol";
 
 /// Withdrawals (ticket 10): pro rata in kind, rounded down, and never blocked. Plus the NAV helper.
 contract MandateWithdrawTest is VaultTestBase {
@@ -268,8 +270,9 @@ contract MandateWithdrawTest is VaultTestBase {
     function test_U18_succeedsWhenTheFeedRevertsAndNeverCallsIt() public {
         _build();
         vm.etch(MandateFixtures.ORACLE, address(new RevertingContract()).code);
+        MandateLens lens_ = lensOf(vault); // built before expectRevert
         vm.expectRevert();
-        vault.oracleTick(); // the feed is dead
+        lens_.oracleTick(); // the feed is dead
         vm.expectCall(MandateFixtures.ORACLE, "", 0); // zero calls of any kind to the feed
         _withdrawTenPercent();
     }
@@ -284,8 +287,9 @@ contract MandateWithdrawTest is VaultTestBase {
     function test_U18_succeedsWhenTheFeedReturnsANegativePrice() public {
         _build();
         deployCodeTo("MockV3Aggregator.sol", abi.encode(uint8(8), int256(-5)), MandateFixtures.ORACLE);
+        MandateLens lens_ = lensOf(vault); // built before expectRevert
         vm.expectRevert();
-        vault.oracleTick();
+        lens_.oracleTick();
         _withdrawTenPercent();
     }
 
@@ -356,7 +360,7 @@ contract MandateWithdrawTest is VaultTestBase {
         // the slot 1 range is symmetric, so at price 1 it holds equal amounts of both tokens
         assertApproxEqAbs(s0, s1, 1);
         uint256 expected = vault.idle0() + vault.idle1() + f0 + f1 + s0 + s1;
-        assertEq(vault.nav(), expected, "nav at price 1");
+        assertEq(lensOf(vault).nav(), expected, "nav at price 1");
         emit log_named_uint("nav", expected);
 
         // at another price: P = sqrtP^2 / 2^192, token0 priced in token1
@@ -371,28 +375,29 @@ contract MandateWithdrawTest is VaultTestBase {
         uint256 a0 = vault.idle0() + f0 + s0;
         uint256 a1 = vault.idle1() + f1 + s1;
         expected = FullMath.mulDiv(FullMath.mulDiv(a0, sqrtAtTick, Q96), sqrtAtTick, Q96) + a1;
-        assertEq(vault.nav(), expected, "nav at the moved price");
+        assertEq(lensOf(vault).nav(), expected, "nav at the moved price");
     }
 
     function test_U19_navUsesTheBlockOpenPriceNotTheInBlockPush() public {
         _build();
         vm.roll(block.number + 1);
         vault.poke(); // opens this block at tick 0
-        uint256 before_ = vault.nav();
+        uint256 before_ = lensOf(vault).nav();
         _push();
-        assertEq(vault.nav(), before_, "an in-block push does not move the valuation");
+        assertEq(lensOf(vault).nav(), before_, "an in-block push does not move the valuation");
     }
 
     function test_U19_navOfAnEmptyUnbornVaultIsZeroAndNeedsABoundPool() public {
-        assertEq(vault.nav(), 0);
+        assertEq(lensOf(vault).nav(), 0);
         _deployHookAt(SCRATCH, address(this));
+        MandateLens lens_ = lensOf(MandateHook(SCRATCH)); // built before expectRevert
         vm.expectRevert(MandateHook.PoolNotBound.selector);
-        MandateHook(SCRATCH).nav();
+        lens_.nav();
     }
 
     function testFuzz_F5_navIsMonotonicInAddedAssets(uint256 seed) public {
         _randomState(seed);
-        uint256 last = vault.nav();
+        uint256 last = lensOf(vault).nav();
         for (uint256 step; step < 6; step++) {
             seed = uint256(keccak256(abi.encode(seed, step)));
             if (seed % 2 == 0) {
@@ -402,7 +407,7 @@ contract MandateWithdrawTest is VaultTestBase {
                 vault.fundIdle(2e21, 2e21);
                 vault.addToSlot(1 + (seed >> 20) % 3, lo, hi, uint128(bound(seed >> 24, 1, 1e20)));
             }
-            uint256 now_ = vault.nav();
+            uint256 now_ = lensOf(vault).nav();
             assertGe(now_, last, "adding assets never lowers nav");
             last = now_;
         }
@@ -482,7 +487,7 @@ contract MandateWithdrawTest is VaultTestBase {
             seed = uint256(keccak256(abi.encode(seed, step)));
             _randomTrade(seed); // fees pending, the price drifts, slots may end up one-sided
             vault.poke();
-            uint256 navBefore = vault.nav();
+            uint256 navBefore = lensOf(vault).nav();
             uint256 shares = bound(seed >> 16, 1, vault.totalSupply() * 2);
             vm.prank(BOB);
             try vault.deposit(shares, type(uint256).max, type(uint256).max, BOB) returns (uint256 u0, uint256 u1) {
@@ -490,7 +495,7 @@ contract MandateWithdrawTest is VaultTestBase {
                 (uint256 o0, uint256 o1) = vault.withdraw(shares, 0, 0, BOB);
                 assertLe(o0, u0, "token0: the round trip never gains");
                 assertLe(o1, u1, "token1: the round trip never gains");
-                assertGe(vault.nav(), navBefore, "other holders lose nothing");
+                assertGe(lensOf(vault).nav(), navBefore, "other holders lose nothing");
                 assertEq(vault.balanceOf(BOB), 0);
             } catch (bytes memory err) {
                 assertEq(bytes4(err), PriceGuard.PriceOutOfBand.selector, "only the guard may refuse a deposit");

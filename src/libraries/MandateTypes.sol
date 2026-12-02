@@ -31,14 +31,19 @@ struct Slot {
     uint128 liquidity;
 }
 
-/// @notice Per-epoch track record (spec 10). MINIMAL for now: the rebalance count (read by the churn cap) and the
-/// fees collected by pokes. Ticket 13 fills `movedBps`; ticket 15 adds the rest (nav per share start, peak and last,
-/// drawdown, receiptsSettled). Fields keep the spec's order, so adding them later moves no existing member.
+/// @notice Per-epoch track record (spec 10). `navPerShare*` are at the guarded valuation price, 1e18 scale (zero until
+/// the epoch's first checkpoint); `maxDrawdownBps` is the largest (peak - current) / peak seen at a checkpoint,
+/// rounded down; `receiptsSettled` is filled by settlement (ticket 19).
 struct EpochStats {
     uint16 rebalances; // successful rebalances in this epoch
-    uint32 movedBps; // sum of value moved in this epoch, bps of NAV (written from ticket 13)
+    uint32 movedBps; // sum of value moved in this epoch, bps of NAV
     uint256 fees0; // fees collected into idle0 by pokes in this epoch
     uint256 fees1; // fees collected into idle1 by pokes in this epoch
+    uint256 navPerShareStart; // at the epoch's first guarded checkpoint
+    uint256 navPerSharePeak; // highest checkpoint value in the epoch
+    uint256 navPerShareLast; // latest checkpoint value in the epoch
+    uint16 maxDrawdownBps; // max (peak - current) / peak seen at checkpoints
+    int256 receiptsSettled; // sum of the receipts settled in this epoch
 }
 
 /// @notice The curator's signed instruction (spec 6.1), typed as EIP-712 `Rebalance`. `fromSlot` is 1 to 3 or IDLE
@@ -52,4 +57,11 @@ struct Rebalance {
     uint16 moveBps;
     uint64 nonce;
     uint64 deadline;
+}
+
+/// @dev The hook's own mandate view. The public linked libraries run as the hook (DELEGATECALL), so they call
+/// `IMandateView(address(this)).mandate()` to read their limits: one self-call replaces many immutables the hook would
+/// otherwise pass as arguments, which costs the hook more bytes (the 24,576 B limit) than the call costs gas.
+interface IMandateView {
+    function mandate() external view returns (Mandate memory);
 }

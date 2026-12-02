@@ -11,6 +11,7 @@ import {PriceGuard} from "../src/libraries/PriceGuard.sol";
 import {MandateFixtures} from "./utils/MandateFixtures.sol";
 import {HookedPoolBase} from "./utils/HookedPoolBase.sol";
 import {MoveBase} from "./Mandate.Move.t.sol";
+import {lensOf} from "./utils/LensHelper.sol";
 
 /// A curator contract that reverts on every call and every transfer: the worst case for AC-6.2.
 contract HostileCurator {
@@ -235,9 +236,9 @@ contract MandatePassiveTest is PassiveBase {
     function test_U39_navBeforeAndAfterAreEqualWithinAWei() public {
         _stage();
         _silence(1);
-        uint256 navBefore = h.nav();
+        uint256 navBefore = lensOf(h).nav();
         _fallback();
-        uint256 navAfter = h.nav();
+        uint256 navAfter = lensOf(h).nav();
         assertLe(navAfter, navBefore);
         assertLe(navBefore - navAfter, 8, "nav moved by rounding only");
     }
