@@ -61,8 +61,8 @@ struct Rebalance {
 
 /// @notice A Decision Receipt (spec 9.2), opened inside the rebalance unlock and settled by ticket 19. Field order is
 /// the spec's, except `settled`, which sits in the first storage word (28 bytes of times and ticks plus the flag) so
-/// the struct packs into 9 words. No value is stored at opening: settlement computes it from `fg*` (fee growth inside
-/// each range right after the move) and `lOld`/`lNew`. For an IDLE move `oldLower == oldUpper == 0`, `lOld == 0` and
+/// the struct packs into 10 words. No value is stored at opening: settlement (`ReceiptOps`) computes it from `fg*` (fee
+/// growth inside each range right after the move) and `lOld`/`lNew`, and fills `dustLimited` and `value`. For an IDLE move `oldLower == oldUpper == 0`, `lOld == 0` and
 /// `idleOld0/1` hold the idle amounts deployed.
 struct Receipt {
     uint64 openedAt;
@@ -72,6 +72,7 @@ struct Receipt {
     int24 newLower;
     int24 newUpper;
     bool settled;
+    bool dustLimited; // set at settlement: a leg's ticks were found cleared, so its fee growth was not trusted (AC-8.2)
     uint128 lOld; // liquidity removed from the old range (0 for IDLE)
     uint128 lNew; // liquidity added to the new range
     uint128 idleOld0;
@@ -82,6 +83,7 @@ struct Receipt {
     uint256 fgOld1;
     uint256 fgNew0; // getFeeGrowthInside(new range) right after the move
     uint256 fgNew1;
+    int256 value; // the receipt, `act - cf` in token1 units at the guarded price; 0 until settled (spec 9.3)
 }
 
 /// @dev The hook's own mandate view. The public linked libraries run as the hook (DELEGATECALL), so they call

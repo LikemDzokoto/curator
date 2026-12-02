@@ -34,6 +34,7 @@ import {PassiveOps} from "./libraries/PassiveOps.sol";
 import {TokenOps} from "./libraries/TokenOps.sol";
 import {VaultOps} from "./libraries/VaultOps.sol";
 import {TrackRecord} from "./libraries/TrackRecord.sol";
+import {ReceiptOps} from "./libraries/ReceiptOps.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 
 /// @title MandateHook
@@ -57,7 +58,8 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         Withdraw,
         Rebalance,
         Fallback,
-        Redeploy
+        Redeploy,
+        Settle
     }
 
     /// @notice Shares burned to `DEAD` by the first deposit, so the share price can never be pushed to a level
@@ -177,6 +179,17 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     /// @notice A Decision Receipt was opened by a rebalance (spec 6.2 step 8); it can settle once `settleAfter` passes.
     event ReceiptOpened(uint256 indexed id, uint64 settleAfter);
 
+    /// @notice A Decision Receipt was settled (spec 9.3): `actual` is the new leg's value, `counterfactual` the old leg's
+    /// (token1 units at the guarded block-open price) and `value` = `actual - counterfactual`, the receipt.
+    event ReceiptSettled(uint256 indexed id, uint256 actual, uint256 counterfactual, int256 value);
+
+    /// @notice `settleReceipt` was called before the receipt's `settleAfter`.
+    error ReceiptNotReady();
+    /// @notice The receipt was settled already.
+    error ReceiptAlreadySettled();
+    /// @notice No receipt has this id (ids run 1 to `receiptCount`).
+    error UnknownReceipt(uint256 id);
+
     /// @notice A rebalance reverts `TooManyOpenReceipts` once this many receipts are open (also a churn cap).
     uint8 public constant MAX_OPEN_RECEIPTS = BoundsCheck.MAX_OPEN_RECEIPTS;
 
@@ -262,6 +275,10 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     // Timestamps fit in uint64 for the life of any chain.
     // forge-lint: disable-next-line(unsafe-typecast)
     uint64 public immutable startTime = uint64(block.timestamp);
+
+    /// @notice The sum of every settled receipt's value (spec 9.4), token1 units at each settlement's guarded price. Moves
+    /// only at settlement. Appended after the other variables so the earlier storage layout is unchanged.
+    int256 public cumulativeReceipts;
 
     // The mandate lives in bytecode: one immutable per field, written only by the constructor.
     address internal immutable CURATOR;
@@ -472,6 +489,41 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         if (ok) _checkpoint(); // the guard passed, so this is a guarded action (spec 10)
     }
 
+    /// @notice Settle Decision Receipt `id` (spec 9.3). Permissionless. Reverts `UnknownReceipt`, `ReceiptAlreadySettled`
+    /// (a second call) or `ReceiptNotReady` (before `settleAfter`) before touching the pool, then, inside the unlock: poke,
+    /// the price guard (`PriceOutOfBand`, `OracleStale`, `OracleInvalid`: the receipt stays open and nothing is paid), and
+    /// `ReceiptOps.settle`: the receipt is the new leg's value less the old leg's at the block-open price, both with the
+    /// fees their fee growth earned over the window; both dust positions go back to idle. Never reads or blocks a
+    /// withdrawal. Returns the receipt (token1 units; negative when the decision cost the vault).
+    function settleReceipt(uint256 id) external nonReentrant returns (int256) {
+        if (!bound) revert PoolNotBound();
+        Receipt storage rc = _receipts[id];
+        if (id == 0 || id > receiptCount) revert UnknownReceipt(id);
+        if (rc.settled) revert ReceiptAlreadySettled();
+        if (block.timestamp < rc.settleAfter) revert ReceiptNotReady();
+        return abi.decode(poolManager.unlock(abi.encode(uint8(Action.Settle), abi.encode(id))), (int256));
+    }
+
+    /// @dev Settlement inside the unlock: poke (spec 5.2), price guard (spec 7.2), the receipt and the dust removal in one
+    /// library call, then the net delta into idle, `cumulativeReceipts`, the open count, the event, and a checkpoint.
+    function _settle(uint256 id) internal returns (int256) {
+        _pokeAll();
+        checkPriceGuard();
+        (ReceiptOps.Result memory res, BalanceDelta delta) =
+            ReceiptOps.settle(poolManager, _poolKey, _epochStats[currentEpoch()], _receipts[id], id, openTick);
+        _resolve(delta); // the dust and the fees it earned come back to idle
+        cumulativeReceipts += res.value;
+        openReceipts -= 1;
+        _payCurator(res.value); // ticket 21 plugs in here: spec 9.4, after cumulativeReceipts is updated
+        emit ReceiptSettled(id, res.act, res.cf, res.value);
+        _checkpoint();
+        return res.value;
+    }
+
+    /// @dev HOOK POINT for curator pay (spec 9.4, ticket 21): called once per settlement, after `cumulativeReceipts` and
+    /// `openReceipts` are updated and the dust is back in idle, before the checkpoint. A no-op until ticket 21.
+    function _payCurator(int256 value) internal virtual {}
+
     /// @notice The pool this hook is bound to. All zero until the pool is initialized.
     function poolKey() external view returns (PoolKey memory) {
         return _poolKey;
@@ -611,6 +663,7 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
             (uint256 receiptId, uint256 movedBps) = _move(abi.decode(args, (Rebalance)));
             return abi.encode(receiptId, movedBps);
         }
+        if (action == uint8(Action.Settle)) return abi.encode(_settle(abi.decode(args, (uint256))));
         if (action == uint8(Action.Fallback) || action == uint8(Action.Redeploy)) {
             _passive(action == uint8(Action.Redeploy));
             return "";
