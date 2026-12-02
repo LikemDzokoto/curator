@@ -8,14 +8,17 @@ import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {Currency, CurrencyLibrary} from "@uniswap/v4-core/src/types/Currency.sol";
 import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
+import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
+import {SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
+import {BeforeSwapDelta, BeforeSwapDeltaLibrary} from "@uniswap/v4-core/src/types/BeforeSwapDelta.sol";
 import {LPFeeLibrary} from "@uniswap/v4-core/src/libraries/LPFeeLibrary.sol";
 import {Mandate} from "./libraries/MandateTypes.sol";
 import {MandateValidation} from "./libraries/MandateValidation.sol";
 
 /// @title MandateHook
 /// @notice Declares the four permissions the Mandate hook uses, holds the immutable Mandate and
-/// binds itself to exactly one pool. Only the vault may add liquidity and donations are refused.
-/// The vault, intents and receipts arrive in later tickets.
+/// binds itself to exactly one pool. Only the vault may add liquidity, donations are refused, and
+/// every swap records the block-open tick. The vault, intents and receipts arrive in later tickets.
 contract MandateHook is BaseHook {
     using PoolIdLibrary for PoolKey;
     using CurrencyLibrary for Currency;
@@ -50,6 +53,13 @@ contract MandateHook is BaseHook {
     PoolKey internal _poolKey;
     /// @notice Whether the pool has been bound.
     bool public bound;
+    /// @notice Id of the bound pool, cached so the block-open read does not hash the key every time.
+    PoolId internal _poolId;
+
+    /// @notice The block-open tick: the pool tick before the first swap (or hook action) of `openBlock`.
+    int24 public openTick;
+    /// @notice The block number `openTick` was recorded in (0 until the first swap).
+    uint64 public openBlock;
 
     // The mandate lives in bytecode: one immutable per field, written only by the constructor.
     address internal immutable CURATOR;
@@ -132,6 +142,7 @@ contract MandateHook is BaseHook {
 
         bound = true;
         _poolKey = key;
+        _poolId = key.toId();
         emit PoolBound(key.toId(), key.currency0, key.currency1, key.fee);
         return this.beforeInitialize.selector;
     }
@@ -140,6 +151,7 @@ contract MandateHook is BaseHook {
     function _beforeAddLiquidity(address, PoolKey calldata, ModifyLiquidityParams calldata, bytes calldata)
         internal
         pure
+        virtual
         override
         returns (bytes4)
     {
@@ -154,6 +166,27 @@ contract MandateHook is BaseHook {
         returns (bytes4)
     {
         revert DonationsDisabled();
+    }
+
+    /// @dev Record the block-open tick, then step aside: zero delta, no fee override, so the pool stays routable.
+    function _beforeSwap(address, PoolKey calldata, SwapParams calldata, bytes calldata)
+        internal
+        override
+        returns (bytes4, BeforeSwapDelta, uint24)
+    {
+        _recordOpen();
+        return (this.beforeSwap.selector, BeforeSwapDeltaLibrary.ZERO_DELTA, 0);
+    }
+
+    /// @dev Block-open snapshot (spec 7.1). If this is the first swap or hook action of the block, store the
+    /// pool's current tick as `openTick`. Later calls in the same block change nothing, so an in-block push
+    /// cannot move the open. v4 does not call the hook's callbacks for the hook's own actions, so every
+    /// vault action must call this first.
+    function _recordOpen() internal {
+        if (block.number == openBlock) return;
+        (, int24 tick,,) = StateLibrary.getSlot0(poolManager, _poolId);
+        openTick = tick;
+        openBlock = uint64(block.number);
     }
 
     function getHookPermissions() public pure override returns (Hooks.Permissions memory permissions) {

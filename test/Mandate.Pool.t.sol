@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
-import {Test} from "forge-std/Test.sol";
-import {Deployers} from "@uniswap/v4-core/test/utils/Deployers.sol";
 import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
 import {CustomRevert} from "@uniswap/v4-core/src/libraries/CustomRevert.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
@@ -12,45 +10,17 @@ import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {MandateHook} from "../src/MandateHook.sol";
-import {MandateFixtures} from "./utils/MandateFixtures.sol";
+import {HookedPoolBase} from "./utils/HookedPoolBase.sol";
 
-contract MandatePoolTest is Test, Deployers {
+contract MandatePoolTest is HookedPoolBase {
     using PoolIdLibrary for PoolKey;
 
-    uint160 constant FLAGS = uint160(
-        Hooks.BEFORE_INITIALIZE_FLAG | Hooks.BEFORE_ADD_LIQUIDITY_FLAG | Hooks.BEFORE_SWAP_FLAG
-            | Hooks.BEFORE_DONATE_FLAG
-    );
-    // An address whose low 14 bits are exactly the permission flags.
-    address constant HOOK = address(uint160(0x4444 << 144) | FLAGS);
-    int24 constant SPACING = 60;
-    uint24 constant FEE = 3000;
-
-    MandateHook hook;
-
     function setUp() public {
-        deployFreshManagerAndRouters();
-        deployMintAndApprove2Currencies();
-        // The test contract is the initializer.
-        _deployHookAt(HOOK, address(this));
-        hook = MandateHook(HOOK);
-    }
-
-    function _deployHookAt(address where, address initializer) internal {
-        deployCodeTo(
-            "MandateHook.sol",
-            MandateFixtures.constructorArgs(address(manager), MandateFixtures.defaultMandate(), initializer),
-            where
-        );
-    }
-
-    function _key(Currency c0, Currency c1, uint24 fee, int24 spacing) internal pure returns (PoolKey memory) {
-        return PoolKey(c0, c1, fee, spacing, IHooks(HOOK));
+        _setUpHook();
     }
 
     function _bound() internal returns (PoolKey memory k) {
-        k = _key(currency0, currency1, FEE, SPACING);
-        manager.initialize(k, SQRT_PRICE_1_1);
+        return _bindAt(SQRT_PRICE_1_1);
     }
 
     /// The PoolManager wraps a hook revert (ERC-7751): WrappedError(hook, hookSelector, reason, details).
@@ -158,28 +128,42 @@ contract MandatePoolTest is Test, Deployers {
 
     // ---- beforeAddLiquidity (U-5) ----
 
-    function test_U5_addLiquidityThroughRouterReverts() public {
-        PoolKey memory k = _bound();
+    /// Seed liquidity and trade once so the fee growth is non-zero: a refused action must then leave real numbers alone.
+    function _boundWithFees() internal returns (PoolKey memory k) {
+        k = _bound();
+        _seedHooked(k, -120, 120, 100e18);
+        swap(k, true, -1e17, ZERO_BYTES);
+        swap(k, false, -1e17, ZERO_BYTES);
         (uint256 g0, uint256 g1) = _feeGrowth(k);
+        assertGt(g0, 0, "seed: feeGrowth0 should be non-zero");
+        assertGt(g1, 0, "seed: feeGrowth1 should be non-zero");
+    }
+
+    function test_U5_addLiquidityThroughRouterReverts() public {
+        PoolKey memory k = _boundWithFees();
+        (uint256 g0, uint256 g1) = _feeGrowth(k);
+        uint128 liq = StateLibrary.getLiquidity(manager, k.toId());
         vm.expectRevert(_wrapped(IHooks.beforeAddLiquidity.selector, MandateHook.OnlyVault.selector));
         modifyLiquidityRouter.modifyLiquidity(k, ModifyLiquidityParams(-120, 120, 1e18, 0), ZERO_BYTES);
         (uint256 h0, uint256 h1) = _feeGrowth(k);
         assertEq(h0, g0);
         assertEq(h1, g1);
+        emit log_named_uint("feeGrowth0 untouched", h0);
         emit log_named_uint("pool liquidity after refused add", uint256(StateLibrary.getLiquidity(manager, k.toId())));
-        assertEq(StateLibrary.getLiquidity(manager, k.toId()), 0);
+        assertEq(StateLibrary.getLiquidity(manager, k.toId()), liq);
     }
 
     // ---- beforeDonate (U-6, AC-8.1) ----
 
     function test_U6_AC_8_1_donateReverts_feeGrowthUnchanged() public {
-        PoolKey memory k = _bound();
+        PoolKey memory k = _boundWithFees();
         (uint256 g0, uint256 g1) = _feeGrowth(k);
         vm.expectRevert(_wrapped(IHooks.beforeDonate.selector, MandateHook.DonationsDisabled.selector));
         donateRouter.donate(k, 1e18, 1e18, ZERO_BYTES);
         (uint256 h0, uint256 h1) = _feeGrowth(k);
         assertEq(h0, g0, "feeGrowth0 changed");
         assertEq(h1, g1, "feeGrowth1 changed");
+        emit log_named_uint("feeGrowth0 untouched", h0);
     }
 
     function test_AC_8_1_donateRevertsForAnyCaller() public {

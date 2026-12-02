@@ -22,3 +22,10 @@ Solidity 0.8.26, evm `cancun`, optimizer runs 200, `bytecode_hash = "none"`. Def
 ## Windows note
 
 Nested submodules exceed the Windows path limit inside a git worktree. Install with `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.longpaths GIT_CONFIG_VALUE_0=true forge install ...`, and leave the nested `lib/uniswap-hooks/lib/v4-periphery/lib/permit2` and `lib/uniswap-hooks/lib/v4-periphery/lib/v4-core` uninitialised (nothing here imports them: the remappings point v4-core at `lib/uniswap-hooks/lib/v4-core`). Linux CI is not affected.
+
+## Ticket 4: block-open snapshot and router quoting
+
+- **V4Quoter needs no extra dependency.** `@uniswap/v4-periphery/src/lens/V4Quoter.sol` imports only v4-core and periphery files, so permit2 and the nested `v4-periphery/lib/v4-core` stay uninitialised. The one submodule a worktree must add for tests is `lib/uniswap-hooks/lib/v4-core/lib/solmate` (Deployers imports it): `git submodule update --init` inside `lib/uniswap-hooks/lib/v4-core` with `core.longpaths=true`. Nothing from `lib/` is committed.
+- **Seeding liquidity before the vault exists.** The real hook refuses every outside add-liquidity, so tests seed a pool by etching `test/utils/MandateHookHarness.sol` (the real hook plus a permissive `_beforeAddLiquidity` and a `recordOpen()` wrapper) over the hook for one call, then restoring the real code (storage is kept). Production code has no such path. Replace it with the vault's own deposit once ticket 5 onward lands.
+- **Block-open storage.** `openTick` (int24) and `openBlock` (uint64) are public state, packed in one slot; the pool id is cached at binding. `_recordOpen()` reads `slot0` with `StateLibrary.getSlot0` and is called first in `_beforeSwap`; every later hook action must call it first too, because v4 skips the hook's callbacks for the hook's own actions.
+- **Quoter parity (README evidence, ticket 34).** `V4Quoter.quoteExactInputSingle` and `quoteExactOutputSingle` equal the real swap amounts in both directions, fuzzed (`testFuzz_F8_quoterMatchesSwap`), and a quote leaves the hook's stored open untouched.
