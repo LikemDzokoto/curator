@@ -243,7 +243,7 @@ contract MandateVaultTest is VaultTestBase {
     }
 
     function testFuzz_vault_dispatcherRejectsUnknownActions(uint8 action) public {
-        vm.assume(action > 2 && action != 100); // 0 Poke, 1 DepositInitial, 2 Deposit, 100 harness-only
+        vm.assume(action > 3 && action != 100); // 0 Poke, 1 DepositInitial, 2 Deposit, 3 Withdraw, 100 harness-only
         vm.prank(address(manager));
         vm.expectRevert(abi.encodeWithSelector(MandateHook.UnknownAction.selector, action));
         vault.unlockCallback(abi.encode(action, bytes("")));
