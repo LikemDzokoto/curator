@@ -22,3 +22,46 @@ struct Mandate {
     uint16 perfFeeBps; // curator share of new positive receipt highs
     uint32 receiptWindow; // seconds before a receipt can settle
 }
+
+/// @notice One of the hook's four owned positions in the bound pool (spec 5.1). Slot 0 is the full-range floor,
+/// slots 1 to 3 are curator ranges. The pool-side salt of slot `i` is `bytes32(i)`. Empty means `liquidity == 0`.
+struct Slot {
+    int24 tickLower;
+    int24 tickUpper;
+    uint128 liquidity;
+}
+
+/// @notice Per-epoch track record (spec 10). `navPerShare*` are at the guarded valuation price, 1e18 scale (zero until
+/// the epoch's first checkpoint); `maxDrawdownBps` is the largest (peak - current) / peak seen at a checkpoint,
+/// rounded down; `receiptsSettled` is filled by settlement (ticket 19).
+struct EpochStats {
+    uint16 rebalances; // successful rebalances in this epoch
+    uint32 movedBps; // sum of value moved in this epoch, bps of NAV
+    uint256 fees0; // fees collected into idle0 by pokes in this epoch
+    uint256 fees1; // fees collected into idle1 by pokes in this epoch
+    uint256 navPerShareStart; // at the epoch's first guarded checkpoint
+    uint256 navPerSharePeak; // highest checkpoint value in the epoch
+    uint256 navPerShareLast; // latest checkpoint value in the epoch
+    uint16 maxDrawdownBps; // max (peak - current) / peak seen at checkpoints
+    int256 receiptsSettled; // sum of the receipts settled in this epoch
+}
+
+/// @notice The curator's signed instruction (spec 6.1), typed as EIP-712 `Rebalance`. `fromSlot` is 1 to 3 or IDLE
+/// (255), `toSlot` is 1 to 3, `moveBps` is 1 to 10_000, `nonce` must equal the hook's `curatorNonce`, `deadline`
+/// is unix seconds. The field order and types are the typehash: change nothing here without changing it.
+struct Rebalance {
+    uint8 fromSlot;
+    uint8 toSlot;
+    int24 tickLower;
+    int24 tickUpper;
+    uint16 moveBps;
+    uint64 nonce;
+    uint64 deadline;
+}
+
+/// @dev The hook's own mandate view. The public linked libraries run as the hook (DELEGATECALL), so they call
+/// `IMandateView(address(this)).mandate()` to read their limits: one self-call replaces many immutables the hook would
+/// otherwise pass as arguments, which costs the hook more bytes (the 24,576 B limit) than the call costs gas.
+interface IMandateView {
+    function mandate() external view returns (Mandate memory);
+}

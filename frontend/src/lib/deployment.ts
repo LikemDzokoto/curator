@@ -4,6 +4,8 @@ import { isAddress, type Address } from "viem";
 export type Deployment = {
   chainId: number;
   hook: Address;
+  /** The stateless MandateLens that serves the read-only views moved off the hook (nav, oracleTick, slots). */
+  lens: Address;
   poolManager: Address;
   currency0: Address;
   currency1: Address;
@@ -17,7 +19,7 @@ export type DeploymentResult =
   | { kind: "missing"; chainId: number }
   | { kind: "invalid"; chainId: number; reason: string };
 
-const addressFields = ["hook", "poolManager", "currency0", "currency1", "curator"] as const;
+const addressFields = ["hook", "lens", "poolManager", "currency0", "currency1", "curator"] as const;
 
 /** Validates a parsed deployment file. Reads nothing from anywhere but the file. */
 export function parseDeployment(chainId: number, json: unknown): DeploymentResult {

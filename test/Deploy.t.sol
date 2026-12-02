@@ -11,6 +11,7 @@ import {MandateHook} from "../src/MandateHook.sol";
 import {Mandate} from "../src/libraries/MandateTypes.sol";
 import {PriceGuard} from "../src/libraries/PriceGuard.sol";
 import {Deploy} from "../script/Deploy.s.sol";
+import {MandateLens} from "../src/MandateLens.sol";
 
 interface IERC20Dec {
     function decimals() external view returns (uint8);
@@ -94,7 +95,7 @@ contract DeployTest is Test {
 
         (uint160 sqrtPrice, int24 tick,,) = StateLibrary.getSlot0(IPoolManager(d.poolManager), d.poolId);
         assertGt(sqrtPrice, 0, "pool initialized");
-        int24 oracle = hook.oracleTick();
+        int24 oracle = MandateLens(d.lens).oracleTick();
         int256 diff = int256(tick) - int256(oracle);
         if (diff < 0) diff = -diff;
         assertLe(uint256(diff), 150, "pool within the price band of the oracle");

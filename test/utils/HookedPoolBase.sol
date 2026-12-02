@@ -7,7 +7,7 @@ import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
-import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {MandateHook} from "../../src/MandateHook.sol";
 import {MandateFixtures} from "./MandateFixtures.sol";
 
@@ -31,6 +31,10 @@ abstract contract HookedPoolBase is Test, Deployers {
         // The test contract is the initializer.
         _deployHookAt(HOOK, address(this));
         hook = MandateHook(HOOK);
+        // The price guard reads this feed on every deposit: 18/18 decimals, price 1, so the oracle tick is 0.
+        deployCodeTo("MockV3Aggregator.sol", abi.encode(uint8(8), int256(1e8)), MandateFixtures.ORACLE);
+        IERC20(Currency.unwrap(currency0)).approve(HOOK, type(uint256).max);
+        IERC20(Currency.unwrap(currency1)).approve(HOOK, type(uint256).max);
     }
 
     function _deployHookAt(address where, address initializer) internal {
@@ -51,22 +55,9 @@ abstract contract HookedPoolBase is Test, Deployers {
         manager.initialize(k, sqrtPrice);
     }
 
-    /// Put test-only harness code at the hook address (storage stays).
-    function _etchHarness() internal {
-        deployCodeTo(
-            "MandateHookHarness.sol",
-            MandateFixtures.constructorArgs(address(manager), MandateFixtures.defaultMandate(), address(this)),
-            SCRATCH
-        );
-        vm.etch(HOOK, SCRATCH.code);
-    }
-
-    /// Add liquidity to the hooked pool. The real hook refuses outside adds, so the harness code is etched in
-    /// for this one call and the real code is put back before returning.
-    function _seedHooked(PoolKey memory k, int24 lower, int24 upper, int256 liquidity) internal {
-        bytes memory real = HOOK.code;
-        _etchHarness();
-        modifyLiquidityRouter.modifyLiquidity(k, ModifyLiquidityParams(lower, upper, liquidity, 0), ZERO_BYTES);
-        vm.etch(HOOK, real);
+    /// Seed the hooked pool the way a user does: the real first deposit (price guard and all). `amount` of each
+    /// token goes in; 20 percent of it becomes full-range liquidity in slot 0 and the rest stays idle.
+    function _seedDeposit(uint256 amount) internal returns (uint256 shares) {
+        shares = hook.depositInitial(amount, amount, address(this));
     }
 }

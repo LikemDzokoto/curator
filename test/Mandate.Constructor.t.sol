@@ -13,7 +13,9 @@ contract MandateConstructorTest is Test {
     address constant HOOK = address(uint160(0x28A0));
 
     function _deploy(Mandate memory m) internal returns (MandateHook) {
-        deployCodeTo("MandateHook.sol", MandateFixtures.constructorArgs(POOL_MANAGER, m, MandateFixtures.INITIALIZER), HOOK);
+        deployCodeTo(
+            "MandateHook.sol", MandateFixtures.constructorArgs(POOL_MANAGER, m, MandateFixtures.INITIALIZER), HOOK
+        );
         return MandateHook(HOOK);
     }
 
@@ -77,8 +79,8 @@ contract MandateConstructorTest is Test {
         m.floorBps = uint16(bound(floorBps, 0, 10_000));
         m.perfFeeBps = uint16(bound(perfFeeBps, 0, 5_000));
         m.maxRebalancesPerEpoch = uint8(bound(n, 1, 255));
-        m.epochLength = a;
-        m.oracleMaxAge = b;
+        m.epochLength = uint32(bound(a, 1, type(uint32).max));
+        m.oracleMaxAge = uint32(bound(b, 1, type(uint32).max));
         m.oracleInverted = inv;
         assertEq(abi.encode(_deploy(m).mandate()), abi.encode(m));
     }
@@ -157,6 +159,62 @@ contract MandateConstructorTest is Test {
         _expectRevertOnDeploy(m, MandateValidation.ZeroRebalancesPerEpoch.selector);
     }
 
+    function test_constructor_revertsWhenEpochLengthIsZero() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.epochLength = 0;
+        _expectRevertOnDeploy(m, MandateValidation.ZeroEpochLength.selector);
+    }
+
+    /// The original failure shape: a hook with epochLength 0 would have deployed and then bricked every poke.
+    function test_constructor_hookWithZeroEpochLengthCannotBeDeployed() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.epochLength = 0;
+        vm.expectRevert();
+        this.deployExternal(m);
+    }
+
+    function test_constructor_acceptsEpochLengthOfOne() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.epochLength = 1;
+        assertEq(_deploy(m).mandate().epochLength, 1);
+    }
+
+    /// Zero is legitimate for these (no interval, settle at once, no moves) and divides nothing.
+    function test_constructor_acceptsZeroForFieldsThatDivideNothing() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.minRebalanceInterval = 0;
+        m.receiptWindow = 0;
+        m.maxMoveBpsPerEpoch = 0;
+        m.maxTickShift = 0;
+        MandateValidation.validate(m);
+    }
+
+    /// Zero would let anyone force passive mode the moment the vault opens (steering note 11).
+    function test_constructor_revertsWhenCuratorTimeoutIsZero() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.curatorTimeout = 0;
+        _expectRevertOnDeploy(m, MandateValidation.ZeroCuratorTimeout.selector);
+    }
+
+    function test_constructor_acceptsCuratorTimeoutOfOneSecond() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.curatorTimeout = 1;
+        assertEq(_deploy(m).mandate().curatorTimeout, 1);
+    }
+
+    /// A zero oracleMaxAge would make every deposit fail the staleness check (the spec gives no meaning to it).
+    function test_constructor_revertsWhenOracleMaxAgeIsZero() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.oracleMaxAge = 0;
+        _expectRevertOnDeploy(m, MandateValidation.ZeroOracleMaxAge.selector);
+    }
+
+    function test_constructor_acceptsOracleMaxAgeOfOneSecond() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.oracleMaxAge = 1;
+        assertEq(_deploy(m).mandate().oracleMaxAge, 1);
+    }
+
     function test_constructor_revertsWhenPerfFeeAbove5000() public {
         Mandate memory m = MandateFixtures.defaultMandate();
         m.perfFeeBps = 5_001;
@@ -231,12 +289,15 @@ contract MandateConstructorTest is Test {
         assertTrue(sawMandate);
     }
 
-    /// @dev The mandate sits in bytecode (immutables), so the contract's storage stays empty.
+    /// @dev The mandate sits in bytecode (immutables). The only storage after deployment is the share token's
+    /// name and symbol (slots 3 and 4); every other early slot is empty.
     function test_AC_2_8_mandateIsNotInStorage() public {
         _deploy(MandateFixtures.defaultMandate());
         for (uint256 slot; slot < 32; slot++) {
+            if (slot == 3 || slot == 4) continue; // ERC20 _name and _symbol
             assertEq(vm.load(HOOK, bytes32(slot)), bytes32(0));
         }
+        assertEq(MandateHook(HOOK).name(), "Mandate Vault Share");
     }
 
     /// @dev Even the curator cannot change the mandate by call: setter guesses revert and

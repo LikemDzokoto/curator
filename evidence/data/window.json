@@ -1,0 +1,36 @@
+{
+  "chainlink": {
+    "aggregators": [
+      "0x7d4e742018fb52e48b08be73d041c18b21de6fb5"
+    ],
+    "fetched": true,
+    "file": "chainlink_eth_usd.csv.gz",
+    "limitation": null,
+    "proxy": "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+    "updates": 706
+  },
+  "end_timestamp_exclusive": 1796083200,
+  "fetched_by": "evidence/scripts/fetch.py",
+  "first_block": 26431040,
+  "first_swap_timestamp": 1794873623,
+  "integrity": {
+    "blocks_in_range": true,
+    "sorted": true,
+    "timestamps_in_window": true,
+    "unique": true
+  },
+  "last_block": 26531541,
+  "last_swap_timestamp": 1796083127,
+  "pool": "0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640",
+  "pool_description": "Uniswap v3 USDC/WETH 0.05% (token0 USDC, token1 WETH), Ethereum mainnet",
+  "rpc_host": "gateway.tenderly.co",
+  "rpc_was_public_default": true,
+  "start_timestamp": 1794873600,
+  "swap_count": 88759,
+  "swaps_file": "swaps.csv.gz",
+  "swaps_file_bytes": 7293739,
+  "target_days": 30,
+  "window_days": 14,
+  "window_end_utc_exclusive": "2026-12-01T00:00:00Z",
+  "window_start_utc": "2026-11-17T00:00:00Z"
+}
