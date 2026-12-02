@@ -1,0 +1,163 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+/*
+ * design.json tokens, set once. Tactile-design roles on a cool grey ladder:
+ * ground = bg (ink-2), raised = white + ring + crisp 1px drop, wells = ink-3, one black primary.
+ * Hue carries meaning only: positive (accent green) and negative (danger red).
+ */
+:root {
+  --ink-1: #fbfcfb;
+  --ink-2: #f3f4f3; /* bg: the ground */
+  --ink-3: #eceeec; /* wells, fields */
+  --ink-4: #e4e7e5;
+  --ink-6: #dcdfdd; /* border, hairlines */
+  --ink-8: #b9bfbc;
+  --ink-10: #737a77; /* meta */
+  --ink-11: #5f6664; /* muted text */
+  --ink-12: #1a1d1c; /* fg, primary */
+
+  --positive: #1f7a55; /* accent */
+  --positive-tint: #e3f1e9;
+  --negative: #c8323a; /* danger */
+  --negative-tint: #fbe8e9;
+
+  --surface-top: #ffffff;
+  --shadow-button: 0 0 0 1px rgb(26 29 28 / 0.08), 0 1px 2px 0 rgb(26 29 28 / 0.12);
+  --shadow-card: 0 0 0 1px rgb(26 29 28 / 0.07), 0 1px 2px 0 rgb(26 29 28 / 0.12), 0 3px 4px -2px rgb(26 29 28 / 0.06);
+  --shadow-menu: 0 0 0 1px rgb(26 29 28 / 0.07), 0 1px 2px 0 rgb(26 29 28 / 0.12), 0 4px 8px -4px rgb(26 29 28 / 0.12);
+  --shadow-modal: 0 0 0 1px rgb(26 29 28 / 0.07), 0 1px 2px 0 rgb(26 29 28 / 0.12), 0 6px 8px -4px rgb(26 29 28 / 0.14);
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --duration: 160ms;
+
+  /* shadcn roles mapped onto the tokens */
+  --radius: 8px;
+  --background: var(--ink-2);
+  --foreground: var(--ink-12);
+  --card: var(--surface-top);
+  --card-foreground: var(--ink-12);
+  --popover: var(--surface-top);
+  --popover-foreground: var(--ink-12);
+  --primary: var(--ink-12);
+  --primary-foreground: var(--ink-1);
+  --secondary: var(--surface-top);
+  --secondary-foreground: var(--ink-12);
+  --muted: var(--ink-3);
+  --muted-foreground: var(--ink-11);
+  --accent: var(--ink-3);
+  --accent-foreground: var(--ink-12);
+  --destructive: var(--negative);
+  --border: var(--ink-6);
+  --input: var(--ink-6);
+  --ring: var(--ink-10);
+  --chart-1: var(--positive);
+  --chart-2: var(--negative);
+}
+
+/* Body and meta sizes are variables so the phone can lift them to its 15px floor. */
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 20px;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --text-xs: 13px;
+    --text-xs--line-height: 18px;
+    --text-sm: 15px;
+    --text-sm--line-height: 22px;
+  }
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-3xl: 32px;
+  --text-3xl--line-height: 40px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+
+  --color-ink-1: var(--ink-1);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-ink-6: var(--ink-6);
+  --color-ink-8: var(--ink-8);
+  --color-ink-10: var(--ink-10);
+  --color-ink-11: var(--ink-11);
+  --color-ink-12: var(--ink-12);
+  --color-positive: var(--positive);
+  --color-positive-tint: var(--positive-tint);
+  --color-negative: var(--negative);
+  --color-negative-tint: var(--negative-tint);
+
+  --shadow-button: var(--shadow-button);
+  --shadow-card: var(--shadow-card);
+  --shadow-menu: var(--shadow-menu);
+  --shadow-modal: var(--shadow-modal);
+  --ease-out-strong: var(--ease-out-strong);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 450;
+    font-feature-settings: "tnum" 1;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-property: opacity !important;
+      animation: none !important;
+    }
+  }
+}

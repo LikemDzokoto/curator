@@ -64,3 +64,16 @@ Fields: `chainId`, `hook`, `poolManager`, `usdc`, `weth`, `currency0`, `currency
 ## Testnet (Unichain Sepolia)
 
 Later ticket (ticket 27). It uses canonical WETH, our own mock USDC, the real Chainlink feed and the chain's PoolManager from the environment, and needs the operator's `factory config allow "forge script"` and a funded key in `.env`.
+
+## Frontend against the local anvil
+
+After the anvil deploy above (the app reads `deployments/31337.json`, served by the dev server from disk on every request):
+
+```
+cd frontend
+npm ci
+npm run abi      # only after the hook's ABI changes: copies out/MandateHook.sol/MandateHook.json into src/abi/
+npm run dev      # http://localhost:5173
+```
+
+Without `deployments/31337.json` the Pool Overview shows "Run the local deploy first". `VITE_CHAIN_ID=1301` selects Unichain Sepolia (reads `deployments/1301.json`, which does not exist until ticket 27) and `VITE_RPC_URL` overrides the RPC. `npm run test:anvil` starts its own anvil, deploys, and checks the app's `mandate()` read against `cast call` at the same block.
