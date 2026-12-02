@@ -6,6 +6,7 @@ import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
 import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {MandateHook} from "../src/MandateHook.sol";
+import {MandateFixtures} from "./utils/MandateFixtures.sol";
 
 contract MandatePermissionsTest is Test {
     uint160 constant FLAGS = uint160(
@@ -19,7 +20,7 @@ contract MandatePermissionsTest is Test {
 
     function test_permissions_enablesExactlyTheFourCallbacks() public {
         address hookAddr = address(FLAGS);
-        deployCodeTo("MandateHook.sol", abi.encode(address(0xBEEF)), hookAddr);
+        deployCodeTo("MandateHook.sol", abi.encode(address(0xBEEF), MandateFixtures.defaultMandate()), hookAddr);
         Hooks.Permissions memory p = MandateHook(hookAddr).getHookPermissions();
         assertTrue(p.beforeInitialize);
         assertTrue(p.beforeAddLiquidity);
@@ -41,6 +42,6 @@ contract MandatePermissionsTest is Test {
 
     function test_permissions_wrongAddressReverts() public {
         vm.expectRevert();
-        new MandateHook(IPoolManager(address(0xBEEF)));
+        new MandateHook(IPoolManager(address(0xBEEF)), MandateFixtures.defaultMandate());
     }
 }
