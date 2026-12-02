@@ -8,6 +8,8 @@ import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
+import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
@@ -87,10 +89,44 @@ contract MandateVaultTest is VaultTestBase {
 
     function test_vault_payingMoreThanIdleReverts() public {
         vault.fundIdle(1e18, 1e18);
-        vm.expectRevert();
+        // the pool asks for about 1.2e19 of token0 or token1 for this much liquidity; idle holds 1e18
+        vm.expectRevert(abi.encodeWithSelector(MandateHook.InsufficientIdle.selector, Currency.unwrap(currency0), 1e18, uint256(_needed0())));
         vault.addToSlot(1, LOWER1, UPPER1, L_RANGE);
         assertEq(vault.idle0(), 1e18, "nothing booked");
         assertEq(_bal(currency0), 1e18);
+    }
+
+    /// Token0 the pool asks for L_RANGE over [LOWER1, UPPER1] at tick 0, from the textbook formula.
+    function _needed0() internal pure returns (uint256) {
+        uint256 sP = uint256(SQRT_PRICE_1_1);
+        uint256 sU = TickMath.getSqrtPriceAtTick(UPPER1);
+        return FullMath.mulDivRoundingUp(FullMath.mulDivRoundingUp(uint256(L_RANGE) << 96, sU - sP, sU), 1, sP);
+    }
+
+    /// A skipped settle is refused by the PoolManager, not silently accepted.
+    function test_vault_skippedSettleRevertsCurrencyNotSettled() public {
+        vault.fundIdle(10_000e18, 10_000e18);
+        vault.skipSettleNext();
+        vm.expectRevert(bytes4(keccak256("CurrencyNotSettled()")));
+        vault.addToSlot(1, LOWER1, UPPER1, L_RANGE);
+    }
+
+    /// Tokens sent straight to the hook are not idle: idle never moves, and the next poke still works.
+    function test_vault_directDonationLeavesIdleUnchanged() public {
+        _twoSlots();
+        uint256 i0 = vault.idle0();
+        uint256 i1 = vault.idle1();
+        IERC20(Currency.unwrap(currency0)).transfer(HOOK, 7e18);
+        IERC20(Currency.unwrap(currency1)).transfer(HOOK, 3e18);
+        assertEq(vault.idle0(), i0, "idle0 unchanged by a donation");
+        assertEq(vault.idle1(), i1, "idle1 unchanged by a donation");
+        assertEq(_bal(currency0), i0 + 7e18, "the donation sits in the balance");
+        swap(key, true, -1e18, ZERO_BYTES);
+        (uint256 f0,) = vault.poke();
+        assertEq(vault.idle0(), i0 + f0, "idle counts the fee, not the donation");
+        assertGe(_bal(currency0), vault.idle0(), "balance never below idle");
+        assertEq(_bal(currency0) - vault.idle0(), 7e18, "the stray tokens stay unclaimed");
+        assertEq(_bal(currency1) - vault.idle1(), 3e18);
     }
 
     // ---- U-13: poke ----

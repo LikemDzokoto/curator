@@ -67,6 +67,9 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient {
     /// @notice An action would pay the PoolManager more than the hook's idle balance.
     error InsufficientIdle(address token, uint256 idle, uint256 needed);
 
+    /// @notice A poke came back with a debt, which a zero-delta modifyLiquidity never should.
+    error NegativePokeDelta(int128 amount0, int128 amount1);
+
     /// @notice Fees moved from the positions into idle by a poke (emitted only when something was collected).
     event FeesCollected(uint256 indexed epoch, uint256 fees0, uint256 fees1);
 
@@ -290,9 +293,12 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient {
             );
             total = total + fees;
         }
-        // A zero-delta call on an existing position can only pay out, never charge.
-        fees0 = uint256(uint128(total.amount0()));
-        fees1 = uint256(uint128(total.amount1()));
+        // A zero-delta call on an existing position can only pay out, never charge: refuse a negative outright.
+        int128 a0 = total.amount0();
+        int128 a1 = total.amount1();
+        if (a0 < 0 || a1 < 0) revert NegativePokeDelta(a0, a1);
+        fees0 = uint256(uint128(a0));
+        fees1 = uint256(uint128(a1));
         if (fees0 == 0 && fees1 == 0) return (0, 0);
         _resolve(total);
         uint256 epoch = currentEpoch();

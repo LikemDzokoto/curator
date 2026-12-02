@@ -46,8 +46,15 @@ contract MandateVaultHarness is MandateHook {
             _poolKey, ModifyLiquidityParams(s.tickLower, s.tickUpper, int256(uint256(liquidity)), bytes32(i)), ""
         );
         s.liquidity += liquidity;
-        _resolve(delta);
+        if (!_skipSettle) _resolve(delta);
         return "";
+    }
+
+    bool internal _skipSettle;
+
+    /// Test only: the next ADD_TO_SLOT pays nothing, to show the PoolManager refuses an unsettled delta.
+    function skipSettleNext() external {
+        _skipSettle = true;
     }
 
     function resolveForTest(BalanceDelta d) external {

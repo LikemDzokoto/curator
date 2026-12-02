@@ -77,7 +77,7 @@ contract MandateConstructorTest is Test {
         m.floorBps = uint16(bound(floorBps, 0, 10_000));
         m.perfFeeBps = uint16(bound(perfFeeBps, 0, 5_000));
         m.maxRebalancesPerEpoch = uint8(bound(n, 1, 255));
-        m.epochLength = a;
+        m.epochLength = uint32(bound(a, 1, type(uint32).max));
         m.oracleMaxAge = b;
         m.oracleInverted = inv;
         assertEq(abi.encode(_deploy(m).mandate()), abi.encode(m));
@@ -155,6 +155,38 @@ contract MandateConstructorTest is Test {
         Mandate memory m = MandateFixtures.defaultMandate();
         m.maxRebalancesPerEpoch = 0;
         _expectRevertOnDeploy(m, MandateValidation.ZeroRebalancesPerEpoch.selector);
+    }
+
+    function test_constructor_revertsWhenEpochLengthIsZero() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.epochLength = 0;
+        _expectRevertOnDeploy(m, MandateValidation.ZeroEpochLength.selector);
+    }
+
+    /// The original failure shape: a hook with epochLength 0 would have deployed and then bricked every poke.
+    function test_constructor_hookWithZeroEpochLengthCannotBeDeployed() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.epochLength = 0;
+        vm.expectRevert();
+        this.deployExternal(m);
+    }
+
+    function test_constructor_acceptsEpochLengthOfOne() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.epochLength = 1;
+        assertEq(_deploy(m).mandate().epochLength, 1);
+    }
+
+    /// Zero is legitimate for these (no interval, settle at once, fallback at once, no moves) and divides nothing.
+    function test_constructor_acceptsZeroForFieldsThatDivideNothing() public {
+        Mandate memory m = MandateFixtures.defaultMandate();
+        m.minRebalanceInterval = 0;
+        m.receiptWindow = 0;
+        m.curatorTimeout = 0;
+        m.maxMoveBpsPerEpoch = 0;
+        m.maxTickShift = 0;
+        m.oracleMaxAge = 0;
+        MandateValidation.validate(m);
     }
 
     function test_constructor_revertsWhenPerfFeeAbove5000() public {
