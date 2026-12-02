@@ -20,7 +20,7 @@ contract MandatePermissionsTest is Test {
 
     function test_permissions_enablesExactlyTheFourCallbacks() public {
         address hookAddr = address(FLAGS);
-        deployCodeTo("MandateHook.sol", abi.encode(address(0xBEEF), MandateFixtures.defaultMandate()), hookAddr);
+        deployCodeTo("MandateHook.sol", MandateFixtures.constructorArgs(address(0xBEEF), MandateFixtures.defaultMandate(), MandateFixtures.INITIALIZER), hookAddr);
         Hooks.Permissions memory p = MandateHook(hookAddr).getHookPermissions();
         assertTrue(p.beforeInitialize);
         assertTrue(p.beforeAddLiquidity);
@@ -42,6 +42,6 @@ contract MandatePermissionsTest is Test {
 
     function test_permissions_wrongAddressReverts() public {
         vm.expectRevert();
-        new MandateHook(IPoolManager(address(0xBEEF)), MandateFixtures.defaultMandate());
+        new MandateHook(IPoolManager(address(0xBEEF)), MandateFixtures.defaultMandate(), MandateFixtures.INITIALIZER);
     }
 }

@@ -13,7 +13,7 @@ contract MandateConstructorTest is Test {
     address constant HOOK = address(uint160(0x28A0));
 
     function _deploy(Mandate memory m) internal returns (MandateHook) {
-        deployCodeTo("MandateHook.sol", abi.encode(POOL_MANAGER, m), HOOK);
+        deployCodeTo("MandateHook.sol", MandateFixtures.constructorArgs(POOL_MANAGER, m, MandateFixtures.INITIALIZER), HOOK);
         return MandateHook(HOOK);
     }
 
