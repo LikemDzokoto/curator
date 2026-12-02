@@ -84,3 +84,15 @@ Offline tests (no network, no dependency beyond the standard library):
 ```
 python -I -m unittest discover -s evidence/scripts -p "test_*.py"
 ```
+
+## 8. Data actually fetched (added after the pre-registered sections above; read from `evidence/data/window.json`)
+
+- **Real window: 14 days, not 30.** 2026-11-17 00:00:00 UTC to 2026-12-01 00:00:00 UTC (exclusive), mainnet blocks 26,431,040 to 26,531,541, **88,759 swaps** (first swap 2026-11-17 00:00:23 UTC, last 2026-11-30 23:58:47 UTC).
+- **Why 14 and not 30:** rule 2 of the window rule. The public RPC served the full 30 days (blocks 26,316,189 to 26,531,541), but the compressed swap file came to 14,937,578 bytes, over the 10 MB cap, so `fetch.py` stepped down to 14 days (7,293,739 bytes). It was not rate limiting, and no strategy had been run at that point. Anything this replay says is about 14 days, never "30 days". This is a limitation: two weeks of one pool in one market regime.
+- **RPC:** the public default `gateway.tenderly.co` (hostname only recorded; no key was used or exists in any file). `publicnode` served only recent blocks (archive requests need a token), `eth.drpc.org` and `1rpc.io` limit `eth_getLogs` to 100 and 50 blocks, which is impractical for tens of thousands of swaps.
+- **Chainlink ETH/USD:** fetched. 706 `AnswerUpdated` events from the aggregator behind the proxy (`0x7d4e742018fb52e48b08be73d041c18b21de6fb5`, read at both ends of the window; no aggregator change inside it) in `chainlink_eth_usd.csv.gz`, answers with 8 decimals.
+- **Files:** `evidence/data/swaps.csv.gz`, `evidence/data/chainlink_eth_usd.csv.gz`, `evidence/data/window.json`. Block timestamps come from the `blockTimestamp` field that this RPC puts on each log; `fetch.py` falls back to reading the block header if a node does not.
+- **Integrity** (recorded in `window.json`): rows sorted by (block, log index), no duplicates, all blocks and timestamps inside the window.
+- **Run it on a bigger window:** with a keyed archive RPC, set `MAINNET_RPC_URL` and raise `MAX_COMPRESSED_BYTES` in `fetch.py` to rerun the full 30 days; the committed data would then be larger, which is why it was capped here.
+- **Offline tests:** `python -I -m unittest discover -s evidence/scripts -p "test_*.py"` (15 tests: parsing, window arithmetic, chunk halving, step-down ladder, deterministic gzip, hostname-only logging).
+- **Python and dependencies:** `requirements.txt` pins `requests`, `pandas`, `numpy`, `matplotlib`; all have binary wheels for the installed Python 3.14 (checked with `pip install --dry-run --only-binary=:all:`), so no older Python is needed. `fetch.py` needs only `requests`; the tests need nothing outside the standard library.
