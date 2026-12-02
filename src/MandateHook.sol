@@ -13,7 +13,10 @@ import {SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {BeforeSwapDelta, BeforeSwapDeltaLibrary} from "@uniswap/v4-core/src/types/BeforeSwapDelta.sol";
 import {LPFeeLibrary} from "@uniswap/v4-core/src/libraries/LPFeeLibrary.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
-import {Mandate} from "./libraries/MandateTypes.sol";
+import {BalanceDelta, BalanceDeltaLibrary} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
+import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
+import {CurrencySettler} from "@openzeppelin/uniswap-hooks/src/utils/CurrencySettler.sol";
+import {Mandate, Slot, EpochStats} from "./libraries/MandateTypes.sol";
 import {PriceGuard} from "./libraries/PriceGuard.sol";
 import {MandateValidation} from "./libraries/MandateValidation.sol";
 
@@ -21,9 +24,19 @@ import {MandateValidation} from "./libraries/MandateValidation.sol";
 /// @notice Declares the four permissions the Mandate hook uses, holds the immutable Mandate and
 /// binds itself to exactly one pool. Only the vault may add liquidity, donations are refused, and
 /// every swap records the block-open tick. The vault, intents and receipts arrive in later tickets.
-contract MandateHook is BaseHook {
+contract MandateHook is BaseHook, ReentrancyGuardTransient {
     using PoolIdLibrary for PoolKey;
     using CurrencyLibrary for Currency;
+    using CurrencySettler for Currency;
+
+    /// @notice What the PoolManager asks the hook to do inside `unlock`. Encoded as a uint8 in the callback data,
+    /// followed by that action's abi-encoded arguments. Later tickets append members (deposit, withdraw, ...).
+    enum Action {
+        Poke
+    }
+
+    /// @notice The hook owns at most this many positions: slot 0 (floor) and slots 1 to 3 (curator ranges).
+    uint256 public constant MAX_SLOTS = 4;
 
     /// @notice Emitted once, in the constructor, with the whole mandate.
     event MandateSet(Mandate m);
@@ -49,6 +62,16 @@ contract MandateHook is BaseHook {
     error ZeroInitializer();
     /// @notice The pool has not been bound yet, so there is no price to guard.
     error PoolNotBound();
+    /// @notice The unlock callback was asked for an action this hook does not have.
+    error UnknownAction(uint8 action);
+    /// @notice An action would pay the PoolManager more than the hook's idle balance.
+    error InsufficientIdle(address token, uint256 idle, uint256 needed);
+
+    /// @notice A poke came back with a debt, which a zero-delta modifyLiquidity never should.
+    error NegativePokeDelta(int128 amount0, int128 amount1);
+
+    /// @notice Fees moved from the positions into idle by a poke (emitted only when something was collected).
+    event FeesCollected(uint256 indexed epoch, uint256 fees0, uint256 fees1);
 
     /// @notice The only address allowed to initialize the pool.
     address public immutable initializer;
@@ -64,6 +87,20 @@ contract MandateHook is BaseHook {
     int24 public openTick;
     /// @notice The block number `openTick` was recorded in (0 until the first swap).
     uint64 public openBlock;
+
+    /// @notice The hook's positions. Slot 0 is the full-range floor, 1 to 3 are curator ranges. A slot is empty when
+    /// its liquidity is 0. The stored liquidity always equals the pool's position liquidity for salt `bytes32(i)`.
+    Slot[4] internal _slots;
+    /// @notice Idle balances: plain ERC-20 held by the hook, owned by the vault and not in any position.
+    /// The hook's token balance equals idle (plus any tokens sent to it by mistake, which nothing can claim).
+    uint256 public idle0;
+    uint256 public idle1;
+    /// @notice Track record per epoch (spec 10). Minimal now; ticket 15 extends the struct and the checkpoints.
+    mapping(uint256 epoch => EpochStats) internal _epochStats;
+    /// @notice Epoch 0 starts when the hook is deployed.
+    // Timestamps fit in uint64 for the life of any chain.
+    // forge-lint: disable-next-line(unsafe-typecast)
+    uint64 public immutable startTime = uint64(block.timestamp);
 
     // The mandate lives in bytecode: one immutable per field, written only by the constructor.
     address internal immutable CURATOR;
@@ -193,6 +230,105 @@ contract MandateHook is BaseHook {
         // Block numbers fit in uint64 for the life of any chain.
         // forge-lint: disable-next-line(unsafe-typecast)
         openBlock = uint64(block.number);
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // Vault plumbing: unlock dispatcher, settle and take, poke
+    // ------------------------------------------------------------------------------------------------
+
+    /// @notice Read slot `i` (0 is the floor, 1 to 3 curator ranges).
+    function slotAt(uint256 i) external view returns (Slot memory) {
+        return _slots[i];
+    }
+
+    /// @notice Track record of an epoch. EXTENSION POINT (ticket 15): returns only the fees collected so far.
+    function epochStats(uint256 epoch) external view returns (EpochStats memory) {
+        return _epochStats[epoch];
+    }
+
+    /// @notice The current epoch number: whole epochs since deployment.
+    function currentEpoch() public view returns (uint256) {
+        return (block.timestamp - startTime) / EPOCH_LENGTH;
+    }
+
+    /// @notice Collect every position's accrued fees into idle and record them in this epoch's stats. Anyone may
+    /// call it. It moves fees from the pool to the vault's own idle balance and nowhere else. EXTENSION POINT
+    /// (ticket 15): the guarded checkpoint of nav per share goes here; this ticket only collects fees.
+    function poke() external nonReentrant returns (uint256 fees0, uint256 fees1) {
+        return abi.decode(poolManager.unlock(abi.encode(uint8(Action.Poke), bytes(""))), (uint256, uint256));
+    }
+
+    /// @notice Called by the PoolManager during `unlock`, only. The data is `abi.encode(uint8 action, bytes args)`.
+    /// It is not `nonReentrant` itself: it always runs inside an entry point that holds the guard.
+    function unlockCallback(bytes calldata data) external onlyPoolManager returns (bytes memory) {
+        if (!bound) revert PoolNotBound();
+        // v4 skips the hook's callbacks for the hook's own actions, so the block-open snapshot is taken here, before
+        // anything touches the pool, for every action.
+        _recordOpen();
+        (uint8 action, bytes memory args) = abi.decode(data, (uint8, bytes));
+        return _dispatch(action, args);
+    }
+
+    /// @dev Route an action to its handler. Every handler starts with `_pokeAll()` (spec 5.2) except Poke, which is it.
+    /// Virtual only so a test harness can add actions; the shipped contract reverts on anything else.
+    function _dispatch(uint8 action, bytes memory) internal virtual returns (bytes memory) {
+        if (action == uint8(Action.Poke)) {
+            (uint256 fees0, uint256 fees1) = _pokeAll();
+            return abi.encode(fees0, fees1);
+        }
+        revert UnknownAction(action);
+    }
+
+    /// @dev Zero-delta modifyLiquidity on every non-empty slot: v4 pays the accrued fees out as the caller delta.
+    /// Take them into idle and add them to the epoch's fee stats. Empty slots are skipped (v4 refuses to update an
+    /// empty position). Returns the fees collected.
+    function _pokeAll() internal returns (uint256 fees0, uint256 fees1) {
+        PoolKey memory key = _poolKey;
+        BalanceDelta total = BalanceDeltaLibrary.ZERO_DELTA;
+        for (uint256 i = 0; i < MAX_SLOTS; i++) {
+            Slot memory s = _slots[i];
+            if (s.liquidity == 0) continue;
+            (BalanceDelta fees,) = poolManager.modifyLiquidity(
+                key, ModifyLiquidityParams(s.tickLower, s.tickUpper, 0, bytes32(i)), ""
+            );
+            total = total + fees;
+        }
+        // A zero-delta call on an existing position can only pay out, never charge: refuse a negative outright.
+        int128 a0 = total.amount0();
+        int128 a1 = total.amount1();
+        if (a0 < 0 || a1 < 0) revert NegativePokeDelta(a0, a1);
+        fees0 = uint256(uint128(a0));
+        fees1 = uint256(uint128(a1));
+        if (fees0 == 0 && fees1 == 0) return (0, 0);
+        _resolve(total);
+        uint256 epoch = currentEpoch();
+        EpochStats storage e = _epochStats[epoch];
+        e.fees0 += fees0;
+        e.fees1 += fees1;
+        emit FeesCollected(epoch, fees0, fees1);
+    }
+
+    /// @dev The one place a delta against the PoolManager is closed, used by every action. A negative amount is a
+    /// debt: pay it from idle (sync, transfer, settle). A positive amount is a credit: take it into idle.
+    /// Idle always changes by exactly what moved, so idle0 and idle1 equal the hook's token balances.
+    function _resolve(BalanceDelta delta) internal {
+        idle0 = _resolveOne(_poolKey.currency0, delta.amount0(), idle0);
+        idle1 = _resolveOne(_poolKey.currency1, delta.amount1(), idle1);
+    }
+
+    function _resolveOne(Currency currency, int128 amount, uint256 idle) private returns (uint256) {
+        if (amount < 0) {
+            uint256 owed = uint256(uint128(-amount));
+            if (owed > idle) revert InsufficientIdle(Currency.unwrap(currency), idle, owed);
+            currency.settle(poolManager, address(this), owed, false);
+            return idle - owed;
+        }
+        if (amount > 0) {
+            uint256 credit = uint256(uint128(amount));
+            currency.take(poolManager, address(this), credit, false);
+            return idle + credit;
+        }
+        return idle;
     }
 
     /// @notice The Chainlink price as a tick of this pool (spec 7.4): feed decimals read from the feed, token
