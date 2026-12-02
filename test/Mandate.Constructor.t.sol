@@ -295,7 +295,10 @@ contract MandateConstructorTest is Test {
                 assertTrue(n != keccak256(bytes(banned[j])), string.concat("forbidden function: ", names[i]));
             }
             if (n == keccak256("mandate")) sawMandate = true;
-            assertFalse(_startsWith(names[i], "set"), string.concat("setter: ", names[i]));
+            assertFalse(
+                _startsWith(names[i], "set") && n != keccak256("settleReceipt"), // settling a receipt is not a setter
+                string.concat("setter: ", names[i])
+            );
             assertFalse(_startsWith(names[i], "update"), string.concat("updater: ", names[i]));
         }
         assertTrue(sawMandate);

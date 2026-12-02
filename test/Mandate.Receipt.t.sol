@@ -427,8 +427,20 @@ contract MandateReceiptTest is MoveBase {
             assertEq(id, 2);
             assertEq(h.openReceipts(), open + 1);
             _assertValueKept(b0, b1, navBefore);
-        } catch {
-            // Refused by a bound (shift, budget, nothing to move): nothing was opened.
+        } catch (bytes memory err) {
+            // Refused by a bound (shift, budget, nothing to move, a slot or dust the move cannot pay for), and only by
+            // one: a bug that always reverts, or reverts for another reason, fails here (ticket 18's specialist note).
+            bytes4 s;
+            assembly {
+                s := mload(add(err, 32))
+            }
+            assertTrue(
+                s == MandateHook.ShiftTooLarge.selector || s == MandateHook.MoveBudgetExceeded.selector
+                    || s == MandateHook.NothingToMove.selector || s == MandateHook.TargetSlotOccupied.selector
+                    || s == MandateHook.EmptySource.selector || s == MandateHook.InsufficientIdle.selector
+                    || s == MandateHook.TooSoon.selector || s == MandateHook.TickOutOfRange.selector,
+                "a refusal must be a documented bound"
+            );
             assertEq(h.openReceipts(), open);
             assertEq(h.receiptCount(), 1);
         }
