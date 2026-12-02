@@ -37,3 +37,16 @@ struct EpochStats {
     uint256 fees0; // fees collected into idle0 by pokes in this epoch
     uint256 fees1; // fees collected into idle1 by pokes in this epoch
 }
+
+/// @notice The curator's signed instruction (spec 6.1), typed as EIP-712 `Rebalance`. `fromSlot` is 1 to 3 or IDLE
+/// (255), `toSlot` is 1 to 3, `moveBps` is 1 to 10_000, `nonce` must equal the hook's `curatorNonce`, `deadline`
+/// is unix seconds. The field order and types are the typehash: change nothing here without changing it.
+struct Rebalance {
+    uint8 fromSlot;
+    uint8 toSlot;
+    int24 tickLower;
+    int24 tickUpper;
+    uint16 moveBps;
+    uint64 nonce;
+    uint64 deadline;
+}

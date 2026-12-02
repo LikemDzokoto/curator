@@ -68,3 +68,38 @@ Nested submodules exceed the Windows path limit inside a git worktree. Install w
 - **NAV** lives in `src/libraries/Valuation.sol` (`amountsForLiquidity` on `SqrtPriceMath`, rounded down; `value`; `nav`). `MandateHook.nav()` values at the block-open tick (spot tick if nothing opened this block) and excludes fees not yet collected by a poke, so it is a lower bound between pokes. It is never used to price shares.
 - **Size.** MandateHook runtime 22,302 B of 24,576 (2,274 B headroom, was 20,017 B): withdraw plus nav added about 2.3 KB.
 - **Tests.** U-17, U-18 (stale oracle, pushed price, feed reverts, feed garbage, negative price, absent and hostile curator, out-of-range slots), U-19, F-3 round trip, F-4, F-5 and an invariant (`invariant_I3_everyHoldersFullBalanceCanBeWithdrawn`). Passive mode and open receipts sub-cases of U-18 arrive with tickets 14 and 18.
+
+## Ticket 11: contract size plan (steering 14) and signed intents
+
+### Size headroom, measured with `forge build --sizes` (MandateHook runtime, limit 24,576 B, via_ir off)
+
+| Step | MandateHook (B) | Headroom (B) |
+|---|---|---|
+| Start (after ticket 10) | 22,302 | 2,274 |
+| 1. `optimizer_runs` 200 to 20 | 22,157 | 2,419 |
+| 1. `optimizer_runs` 200 to 1 | 22,142 | 2,434 |
+| 2a. `Valuation` and `PriceGuard` as public linked libraries | 20,070 | 4,506 |
+| 2b. `Valuation.sqrtPriceAtTick` and `floorPosition` (TickMath, LiquidityAmounts out of the hook) | 19,233 | 5,343 |
+| Ticket 11 added: EIP712 base, `hashRebalance`, `_verifyIntent`, `curatorNonce`, `IntentSig` library | 20,676 | 3,900 |
+| 2c. `SlotOps` library: poke, pro-rata remove and add loops | 19,795 | 4,781 |
+| 2d. `TokenOps` library: pull, push, scaleTo18; `PriceGuard.oracleTickFor` | 19,425 | 5,151 |
+| 2e. `SlotOps.resolve` (settle and take against the PoolManager) | 18,255 | 6,321 |
+
+- **Step 1 (optimizer runs) is not worth it.** 1 or 20 runs saves 145 to 160 B (0.7%) and raises deployment and call gas, so `optimizer_runs` stays 200 as ADR 0006 pins. Not changed.
+- **Step 2 is the lever.** Library functions that are `public` are called with DELEGATECALL, run as the hook (same storage, same `address(this)`, the PoolManager and tokens see the hook), and their code is not in the hook's runtime. Rules kept: they are pure or view, or take storage pointers (`Slot[4] storage`, `PoolKey storage`) and the PoolManager explicitly; they never read `msg.sender` (it stays the hook's caller). Errors raised inside a library (`TransferShortfall`, `InsufficientIdle`) have the same signature as the ones the hook declares, so the revert data and the tests are unchanged.
+- **Step 3 (MandateLens) was not needed.** Not built.
+- **via_ir stays off.** Measured once, on the build with the intent code and before `SlotOps`: 20,676 B became 16,650 B (about 4 KB smaller), and it would also avoid stack-too-deep in the later rebalance code. But a full build with the v4 test dependencies took over 14 minutes on this machine and was killed. Not worth the iteration cost for the deadline. Rule for tickets 12 to 21: new pure maths and loops go into `src/libraries/*` as `public` functions; keep at least 1.5 KB headroom each ticket.
+- **Gas effect.** One extra DELEGATECALL per library call: about 2,600 gas cold the first time a library is touched in a transaction, about 100 warm, plus ABI encoding. `test_deposit_sharesWithEqualDecimals` went from 2,744,889 to 2,752,975 gas (+0.3%, mostly setup). Not significant against a 2 to 5 million gas unlock.
+
+### Deploy flow with linked libraries (tickets 6 and 27)
+
+- Foundry links automatically: in tests (`deployCodeTo`, `new`, `type(MandateHook).creationCode`) and in `forge script`. `forge script script/Deploy.s.sol --broadcast` on anvil first sent one transaction per library (PriceGuard, Valuation, TokenOps, SlotOps; IntentSig joins when `executeRebalance` calls `_verifyIntent`), then the tokens, PoolManager, feed and the hook. Checked: the mined salt matches (the script's `type(MandateHook).creationCode` already carries the linked addresses, so `HookMiner.find` hashes the linked init code) and the `Deploy: hook is not the mined one` check passes.
+- **Ticket 27 (Unichain Sepolia):** same command works, but (a) libraries are separate contracts on chain and a block explorer verification needs each one verified (`forge verify-contract` for each, or `--verify` on the script), (b) library addresses are derived from the broadcaster's nonce at simulation time, so run the script from a fresh nonce state and do not interleave other transactions between simulation and broadcast, or the mined init-code hash will not match, (c) the hook's address bits (flags) are unaffected.
+
+### Signed intents (spec 6, `Rebalance`)
+
+- `MandateHook` inherits OpenZeppelin `EIP712("Mandate", "1")`. The domain is name, version, `block.chainid` (OpenZeppelin rebuilds the separator if the chain forks) and `address(this)`, so a signature is valid on one chain and one deployment only.
+- `REBALANCE_TYPEHASH` is the spec string verbatim; `hashRebalance(Rebalance)` is public and view. `struct Rebalance` lives in `MandateTypes.sol` in spec order.
+- `_verifyIntent(r, sig)` (internal, used by `executeRebalance` in tickets 12 and 13) checks in the spec's order: signature (`BadSignature`), nonce equal to `curatorNonce` (`BadNonce`), `block.timestamp <= deadline` (`Expired`; a deadline equal to now is valid, one second later is not). Only when all three hold does it set `curatorNonce = nonce + 1` and emit `IntentConsumed(nonce, digest)`. The check reverts before any write, and a later revert in the same transaction (bounds, guard) rolls the nonce back, so a failed rebalance never burns a nonce. The errors carry no arguments, as in spec section 11.
+- Signatures are checked by `IntentSig.isValid` -> OpenZeppelin `SignatureChecker`: an EOA curator by ECDSA (`tryRecover`: high-`s` malleable twins, bad lengths and a zero recovery are all refused), a contract curator by ERC-1271 (a Safe works). The spec says so (section 6.1).
+- The harness `test/utils/MandateIntentHarness.sol` exposes `_verifyIntent` for tests only; AC-3.5 to AC-3.8 are tested at that level because `executeRebalance` arrives in tickets 12 and 13 (they must re-run these cases through the public entry point).

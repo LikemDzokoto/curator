@@ -4,6 +4,7 @@ pragma solidity 0.8.26;
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {AggregatorV3Interface} from "../interfaces/AggregatorV3Interface.sol";
 
 /// @title PriceGuard
@@ -32,7 +33,7 @@ library PriceGuard {
     /// @param inverted The mandate's `oracleInverted`.
     /// @param maxAge The mandate's `oracleMaxAge`, seconds.
     function oracleTick(address feed, uint8 decimals0, uint8 decimals1, bool inverted, uint32 maxAge)
-        internal
+        public
         view
         returns (int24)
     {
@@ -43,12 +44,21 @@ library PriceGuard {
         return tickFromAnswer(uint256(answer), AggregatorV3Interface(feed).decimals(), decimals0, decimals1, inverted);
     }
 
+    /// @notice `oracleTick` with the token decimals read from the two pool tokens (spec 7.4).
+    function oracleTickFor(address feed, address token0, address token1, bool inverted, uint32 maxAge)
+        public
+        view
+        returns (int24)
+    {
+        return oracleTick(feed, IERC20Metadata(token0).decimals(), IERC20Metadata(token1).decimals(), inverted, maxAge);
+    }
+
     /// @notice Convert a feed answer into a pool tick (spec 7.4), within one tick of the exact value.
     /// @dev Non-inverted: the feed quotes token1 per token0 in whole units, so the raw price is
     /// `answer * 10^d1 / 10^(fd + d0)`. Inverted: the feed quotes token0 per token1, so the same maths runs
     /// with the token decimals swapped and the tick is negated. Result clamped to the valid tick range.
     function tickFromAnswer(uint256 answer, uint8 feedDecimals, uint8 decimals0, uint8 decimals1, bool inverted)
-        internal
+        public
         pure
         returns (int24)
     {
