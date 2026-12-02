@@ -26,6 +26,7 @@ import {CurrencySettler} from "@openzeppelin/uniswap-hooks/src/utils/CurrencySet
 import {Mandate, Slot, EpochStats} from "./libraries/MandateTypes.sol";
 import {PriceGuard} from "./libraries/PriceGuard.sol";
 import {MandateValidation} from "./libraries/MandateValidation.sol";
+import {Valuation} from "./libraries/Valuation.sol";
 
 /// @title MandateHook
 /// @notice Declares the four permissions the Mandate hook uses, holds the immutable Mandate and
@@ -45,7 +46,8 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
     enum Action {
         Poke,
         DepositInitial,
-        Deposit
+        Deposit,
+        Withdraw
     }
 
     /// @notice Shares burned to `DEAD` by the first deposit, so the share price can never be pushed to a level
@@ -101,12 +103,18 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
     /// @notice Adding liquidity returned a credit, which only a bug could cause.
     error UnexpectedCredit(int128 amount);
 
+    /// @notice The withdrawal would pay less than the caller's own minimum.
+    error BelowMinimum(uint256 out0, uint256 out1, uint256 min0, uint256 min1);
+
     /// @notice A poke came back with a debt, which a zero-delta modifyLiquidity never should.
     error NegativePokeDelta(int128 amount0, int128 amount1);
 
     /// @notice `from` paid `amount0` and `amount1` and `to` received `shares` (for the first deposit, the shares
     /// minted to `to`, not counting the MIN_SHARES burned).
     event Deposited(address indexed from, address indexed to, uint256 shares, uint256 amount0, uint256 amount1);
+
+    /// @notice `from` burned `shares` and `to` received `amount0` and `amount1`.
+    event Withdrawn(address indexed from, address indexed to, uint256 shares, uint256 amount0, uint256 amount1);
 
     /// @notice Fees moved from the positions into idle by a poke (emitted only when something was collected).
     event FeesCollected(uint256 indexed epoch, uint256 fees0, uint256 fees1);
@@ -327,6 +335,12 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
             (uint256 used0, uint256 used1) = _deposit(payer, to, shares, max0, max1);
             return abi.encode(used0, used1);
         }
+        if (action == uint8(Action.Withdraw)) {
+            (address owner, address to, uint256 shares, uint256 min0, uint256 min1) =
+                abi.decode(args, (address, address, uint256, uint256, uint256));
+            (uint256 out0, uint256 out1) = _withdraw(owner, to, shares, min0, min1);
+            return abi.encode(out0, out1);
+        }
         revert UnknownAction(action);
     }
 
@@ -407,6 +421,74 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
         if (!bound) revert PoolNotBound();
         bytes memory args = abi.encode(msg.sender, to, shares, maxAmount0, maxAmount1);
         return abi.decode(poolManager.unlock(abi.encode(uint8(Action.Deposit), args)), (uint256, uint256));
+    }
+
+    /// @notice Burn `shares` and send `to` the same fraction of EVERY slot and of each idle balance, in kind, each
+    /// rounded DOWN, fees included (a poke runs first). Never blocked: no price guard, no oracle read, no pause, no
+    /// curator or receipt check, nothing but the PoolManager and the caller's own shares. `minAmount0/1` are the
+    /// caller's own floor, not a block. Share transfers are unrestricted, so a holder can always move shares too.
+    function withdraw(uint256 shares, uint256 minAmount0, uint256 minAmount1, address to)
+        external
+        nonReentrant
+        returns (uint256 out0, uint256 out1)
+    {
+        if (!bound) revert PoolNotBound();
+        bytes memory args = abi.encode(msg.sender, to, shares, minAmount0, minAmount1);
+        return abi.decode(poolManager.unlock(abi.encode(uint8(Action.Withdraw), args)), (uint256, uint256));
+    }
+
+    function _withdraw(address owner, address to, uint256 shares, uint256 min0, uint256 min1)
+        internal
+        returns (uint256 out0, uint256 out1)
+    {
+        uint256 supply = totalSupply();
+        if (supply == 0) revert NotInitialized();
+        if (shares == 0) revert ZeroShares();
+        _burn(owner, shares); // refuses more than the owner holds, so shares <= supply below
+        _pokeAll(); // the withdrawer gets their share of the fees too
+
+        PoolKey memory key = _poolKey;
+        BalanceDelta delta = BalanceDeltaLibrary.ZERO_DELTA;
+        for (uint256 i = 0; i < MAX_SLOTS; i++) {
+            Slot storage s = _slots[i];
+            uint128 liquidity = s.liquidity;
+            if (liquidity == 0) continue;
+            uint128 remove = FullMath.mulDiv(liquidity, shares, supply).toUint128();
+            if (remove == 0) continue;
+            // A uint128 always fits an int256.
+            // forge-lint: disable-next-line(unsafe-typecast)
+            int256 liquidityDelta = -int256(uint256(remove));
+            (BalanceDelta d,) = poolManager.modifyLiquidity(
+                key, ModifyLiquidityParams(s.tickLower, s.tickUpper, liquidityDelta, bytes32(i)), ""
+            );
+            s.liquidity = liquidity - remove;
+            delta = delta + d;
+        }
+        // The idle share is fixed after the poke, before the removed liquidity lands in idle.
+        out0 = FullMath.mulDiv(idle0, shares, supply);
+        out1 = FullMath.mulDiv(idle1, shares, supply);
+        int128 c0 = delta.amount0();
+        int128 c1 = delta.amount1();
+        if (c0 < 0 || c1 < 0) revert NegativePokeDelta(c0, c1); // a removal never charges
+        out0 += uint256(uint128(c0));
+        out1 += uint256(uint128(c1));
+        if (out0 < min0 || out1 < min1) revert BelowMinimum(out0, out1, min0, min1);
+
+        _resolve(delta); // the removed liquidity lands in idle
+        idle0 -= out0;
+        idle1 -= out1;
+        if (out0 > 0) IERC20(Currency.unwrap(key.currency0)).safeTransfer(to, out0);
+        if (out1 > 0) IERC20(Currency.unwrap(key.currency1)).safeTransfer(to, out1);
+        emit Withdrawn(owner, to, shares, out0, out1);
+    }
+
+    /// @notice Value of the vault in token1 units at the block-open price (the open tick if this block has one, else
+    /// the spot tick), for valuation only: shares are never priced from it. Excludes fees not yet collected by a poke.
+    function nav() external view returns (uint256) {
+        if (!bound) revert PoolNotBound();
+        (, int24 spot,,) = StateLibrary.getSlot0(poolManager, _poolId);
+        int24 open = block.number == openBlock ? openTick : spot;
+        return Valuation.nav(_slots, idle0, idle1, TickMath.getSqrtPriceAtTick(open));
     }
 
     function _depositInitial(address payer, address to, uint256 a0, uint256 a1) internal returns (uint256 shares) {
@@ -517,7 +599,7 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20 {
 
     /// @dev `a0 * P + a1` in token1 units with `P = sqrtP^2 / 2^192` (spec 5.4), rounded down.
     function _valueInToken1(uint256 a0, uint256 a1, uint160 sqrtP) internal pure returns (uint256) {
-        return FullMath.mulDiv(FullMath.mulDiv(a0, sqrtP, 1 << 96), sqrtP, 1 << 96) + a1;
+        return Valuation.value(a0, a1, sqrtP);
     }
 
     /// @dev Token1 units to 18 decimals (shares have 18 decimals).
