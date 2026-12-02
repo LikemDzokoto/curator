@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
+import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {Slot, Rebalance} from "./MandateTypes.sol";
 
@@ -38,6 +39,10 @@ library BoundsCheck {
     error TooSoon(uint256 earliest, uint256 nowTs);
     /// @notice Too many Decision Receipts are still open.
     error TooManyOpenReceipts(uint8 limit, uint16 open);
+    /// @notice The epoch's value moved, as bps of NAV, would pass `maxMoveBpsPerEpoch` (spec 6.3 part B).
+    error MoveBudgetExceeded(uint16 limit, uint256 attempted);
+    /// @notice The move has no value (nothing to take from the source, or nav is zero): it would only burn a rebalance.
+    error NothingToMove();
 
     /// @notice Spec 6.3 part A, first four bullets, in the spec's order: slots and share, target slot rule, tick
     /// alignment and usable range, width, then the center-to-center shift (an IDLE source is measured against
@@ -65,7 +70,11 @@ library BoundsCheck {
             oldCenter = (int256(src.tickLower) + int256(src.tickUpper)) / 2;
         }
         Slot storage dst = slots[to];
-        if (from != to && dst.liquidity != 0 && (dst.tickLower != r.tickLower || dst.tickUpper != r.tickUpper)) {
+        // The slot can hold one range: a partial move into the SAME slot at a new range would leave two.
+        if (
+            dst.liquidity != 0 && (from != to || r.moveBps < 10_000)
+                && (dst.tickLower != r.tickLower || dst.tickUpper != r.tickUpper)
+        ) {
             revert TargetSlotOccupied(to);
         }
 
@@ -99,6 +108,20 @@ library BoundsCheck {
             revert TooSoon(uint256(lastRebalanceAt) + minInterval, block.timestamp);
         }
         if (openReceipts >= maxOpenReceipts) revert TooManyOpenReceipts(maxOpenReceipts, openReceipts);
+    }
+
+    /// @notice Spec 6.3 part B: the value moved as bps of NAV (both at the block-open price, rounded UP against the
+    /// curator so a dust move still costs at least 1 bps), added to the epoch's total, must stay within the limit.
+    /// Returns this move's bps. Zero value or zero NAV reverts `NothingToMove` (no division by zero).
+    function checkBudget(uint32 epochMovedBps, uint256 valueMoved, uint256 nav, uint16 limit)
+        public
+        pure
+        returns (uint256 movedBps)
+    {
+        if (valueMoved == 0 || nav == 0) revert NothingToMove();
+        movedBps = FullMath.mulDivRoundingUp(valueMoved, 10_000, nav);
+        uint256 attempted = uint256(epochMovedBps) + movedBps;
+        if (attempted > limit) revert MoveBudgetExceeded(limit, attempted);
     }
 
     function _checkTick(int24 tick, int24 tickSpacing) private pure {

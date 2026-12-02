@@ -9,7 +9,9 @@ import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {CurrencySettler} from "@openzeppelin/uniswap-hooks/src/utils/CurrencySettler.sol";
-import {Slot} from "./MandateTypes.sol";
+import {LiquidityAmounts} from "@uniswap/v4-periphery/src/libraries/LiquidityAmounts.sol";
+import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
+import {Slot, Rebalance} from "./MandateTypes.sol";
 
 /// @title SlotOps
 /// @notice The loops over the hook's four positions (poke, pro-rata remove, pro-rata add). `public`, so the hook
@@ -83,6 +85,66 @@ library SlotOps {
             s.liquidity = liquidity + add;
             delta = delta + d;
         }
+    }
+
+    /// @notice A move would take (or place) no liquidity at all, so it would only burn a rebalance.
+    error NothingToMove();
+    /// @notice The target slot already holds a different range (the static bounds should have refused this).
+    error TargetSlotOccupied(uint8 slot);
+
+    /// @notice Remove `moveBps / 10_000` of slot `from`'s liquidity (rounded DOWN, so the vault keeps the rounding)
+    /// from the pool and return what the pool pays out. The caller has poked first, so the delta is principal only.
+    /// Reverts `NothingToMove` if that rounds to zero liquidity.
+    function removeFrom(IPoolManager pm, PoolKey storage key, Slot[4] storage slots, uint8 from, uint16 moveBps)
+        internal
+        returns (BalanceDelta delta)
+    {
+        Slot storage s = slots[from];
+        uint128 liquidity = s.liquidity;
+        uint128 remove = FullMath.mulDiv(liquidity, moveBps, 10_000).toUint128();
+        if (remove == 0) revert NothingToMove();
+        // A uint128 always fits an int256.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        int256 liquidityDelta = -int256(uint256(remove));
+        PoolKey memory k = key;
+        (delta,) = pm.modifyLiquidity(
+            k, ModifyLiquidityParams(s.tickLower, s.tickUpper, liquidityDelta, bytes32(uint256(from))), ""
+        );
+        s.liquidity = liquidity - remove;
+    }
+
+    /// @notice Add the most liquidity `amount0` and `amount1` buy over [lower, upper] at `sqrtSpot` (rounded down by
+    /// `getLiquidityForAmounts`; the pool rounds the price of it up) to slot `to`, and return what the pool charges
+    /// (never more than the amounts, so the leftover is never negative). An empty slot takes the range; a
+    /// non-empty one must already hold it. Adds nothing and charges nothing if the amounts buy no liquidity.
+    function placeIn(
+        IPoolManager pm,
+        PoolKey storage key,
+        Slot[4] storage slots,
+        Rebalance memory r,
+        uint160 sqrtSpot,
+        uint256 amount0,
+        uint256 amount1
+    ) internal returns (BalanceDelta delta) {
+        uint128 add = LiquidityAmounts.getLiquidityForAmounts(
+            sqrtSpot, TickMath.getSqrtPriceAtTick(r.tickLower), TickMath.getSqrtPriceAtTick(r.tickUpper), amount0, amount1
+        );
+        if (add == 0) return delta;
+        Slot storage s = slots[r.toSlot];
+        if (s.liquidity == 0) {
+            s.tickLower = r.tickLower;
+            s.tickUpper = r.tickUpper;
+        } else if (s.tickLower != r.tickLower || s.tickUpper != r.tickUpper) {
+            revert TargetSlotOccupied(r.toSlot);
+        }
+        // A uint128 always fits an int256.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        int256 liquidityDelta = int256(uint256(add));
+        PoolKey memory k = key;
+        (delta,) = pm.modifyLiquidity(
+            k, ModifyLiquidityParams(r.tickLower, r.tickUpper, liquidityDelta, bytes32(uint256(r.toSlot))), ""
+        );
+        s.liquidity += add;
     }
 
     /// @notice Close a delta against the PoolManager, the one place it is done. A negative amount is a debt: pay it

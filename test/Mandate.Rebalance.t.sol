@@ -56,7 +56,9 @@ abstract contract RebalanceBase is HookedPoolBase {
     // ---- helpers ----
 
     function _intent(uint8 from, uint8 to, int24 lo, int24 hi) internal view returns (Rebalance memory) {
-        return Rebalance(from, to, lo, hi, 2500, h.curatorNonce(), uint64(block.timestamp + 7 days));
+        // a same-slot move is a full move (a partial one at a new range would leave two ranges in one slot)
+        uint16 bps = from == to ? 10_000 : 2500;
+        return Rebalance(from, to, lo, hi, bps, h.curatorNonce(), uint64(block.timestamp + 7 days));
     }
 
     /// The digest built by hand: domain (name "Mandate", version "1", chain, hook) and the spec's type string.
@@ -101,7 +103,6 @@ abstract contract RebalanceBase is HookedPoolBase {
         uint64 nonce;
         uint64 last;
         uint16 count;
-        uint256 moves;
         uint128 l0;
         uint128 l1;
         uint128 l2;
@@ -116,7 +117,6 @@ abstract contract RebalanceBase is HookedPoolBase {
         s.nonce = h.curatorNonce();
         s.last = h.lastRebalanceAt();
         s.count = h.epochStats(h.currentEpoch()).rebalances;
-        s.moves = h.moves();
         s.l0 = h.slotAt(0).liquidity;
         s.l1 = h.slotAt(1).liquidity;
         s.l2 = h.slotAt(2).liquidity;
@@ -135,7 +135,6 @@ abstract contract RebalanceBase is HookedPoolBase {
         assertEq(a.nonce, b.nonce, "nonce");
         assertEq(a.last, b.last, "lastRebalanceAt");
         assertEq(a.count, b.count, "epoch rebalances");
-        assertEq(a.moves, b.moves, "moves");
         assertEq(a.l0, b.l0, "slot 0");
         assertEq(a.l1, b.l1, "slot 1");
         assertEq(a.l2, b.l2, "slot 2");
@@ -197,7 +196,6 @@ contract MandateRebalanceTest is RebalanceBase {
         assertEq(h.curatorNonce(), 1);
         assertEq(h.lastRebalanceAt(), block.timestamp);
         assertEq(h.epochStats(h.currentEpoch()).rebalances, 1);
-        assertEq(h.moves(), 1);
     }
 
     function test_rebalance_anyoneMayExecuteTheCuratorsSignature() public {
@@ -206,11 +204,6 @@ contract MandateRebalanceTest is RebalanceBase {
         vm.prank(address(0xA11CE));
         h.executeRebalance(r, sig);
         assertEq(h.curatorNonce(), 1);
-    }
-
-    function test_rebalance_shippedMoveRevertsAndChangesNothing() public {
-        h.setUseRealMove(true);
-        _expectRefused(_intent(1, 1, -300, 300), _err(MandateHook.RebalanceMoveNotBuilt.selector));
     }
 
     function test_rebalance_unboundPoolReverts() public {
@@ -313,6 +306,8 @@ contract MandateRebalanceTest is RebalanceBase {
         r.moveBps = 10_001;
         _expectRefused(r, abi.encodeWithSelector(MandateHook.BadMoveBps.selector, uint16(10_001)));
         r.moveBps = 1;
+        r.tickLower = -600; // a partial same-slot move must keep the slot's range
+        r.tickUpper = 600;
         _exec(r);
         vm.warp(block.timestamp + 1 hours);
         r = _intent(1, 1, -300, 300);
@@ -424,9 +419,8 @@ contract MandateRebalanceTest is RebalanceBase {
 
     function test_U28_centerIsMeasuredFromTheSourceSlot() public {
         // from slot 2 (center 1200) into empty slot 3: center 2400 is shift 1200 and passes, 2430 reverts
+        _expectRefused(_intent(2, 2, 1800, 3060), _shiftTooLarge(1230));
         _exec(_intent(2, 3, 1800, 3000));
-        vm.warp(block.timestamp + 1 hours);
-        _expectRefused(_intent(2, 3, 1800, 3060), _shiftTooLarge(1230));
     }
 
     function test_U28_idleSourceIsMeasuredAgainstTheBlockOpenTick() public {
@@ -441,9 +435,8 @@ contract MandateRebalanceTest is RebalanceBase {
 
     function test_U28_idleSourceBelowTheOpenTick() public {
         // [-1800, -600] center -1200: -1200 - (-1) = -1199, attempted 1199 passes; [-1860, -600] center -1230: 1229
-        _exec(_intent(IDLE, 3, -1800, -600));
-        vm.warp(block.timestamp + 1 hours);
         _expectRefused(_intent(IDLE, 3, -1860, -600), _shiftTooLarge(1229));
+        _exec(_intent(IDLE, 3, -1800, -600));
     }
 
     function testFuzz_U28_shiftPassesIffWithinTheLimit(int24 loSteps, uint8 widthSteps) public {
@@ -554,7 +547,7 @@ contract MandateRebalanceTest is RebalanceBase {
         _expectRefused(r, abi.encodeWithSelector(MandateHook.BadSlot.selector, uint8(9)));
         r.toSlot = 1; // then the share
         _expectRefused(r, abi.encodeWithSelector(MandateHook.BadMoveBps.selector, uint16(0)));
-        r.moveBps = 100; // then alignment
+        r.moveBps = 10_000; // then alignment
         _expectRefused(r, abi.encodeWithSelector(MandateHook.TickNotAligned.selector, int24(-301), int24(60)));
         r.tickLower = -360;
         r.tickUpper = -300; // then width (60)
