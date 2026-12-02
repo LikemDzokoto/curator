@@ -31,9 +31,12 @@ struct Slot {
     uint128 liquidity;
 }
 
-/// @notice Per-epoch track record (spec 10). MINIMAL for now: only the fees collected by pokes.
-/// Ticket 15 adds the rest (rebalances, movedBps, nav per share start, peak and last, drawdown, receiptsSettled).
+/// @notice Per-epoch track record (spec 10). MINIMAL for now: the rebalance count (read by the churn cap) and the
+/// fees collected by pokes. Ticket 13 fills `movedBps`; ticket 15 adds the rest (nav per share start, peak and last,
+/// drawdown, receiptsSettled). Fields keep the spec's order, so adding them later moves no existing member.
 struct EpochStats {
+    uint16 rebalances; // successful rebalances in this epoch
+    uint32 movedBps; // sum of value moved in this epoch, bps of NAV (written from ticket 13)
     uint256 fees0; // fees collected into idle0 by pokes in this epoch
     uint256 fees1; // fees collected into idle1 by pokes in this epoch
 }
