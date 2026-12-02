@@ -23,3 +23,7 @@ broadcast/
 
 # Written by script/Deploy.s.sol on each run; see deployments/31337.example.json
 deployments/31337.json
+
+# frontend
+frontend/node_modules/
+frontend/dist/
