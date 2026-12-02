@@ -12,7 +12,9 @@ import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {BeforeSwapDelta, BeforeSwapDeltaLibrary} from "@uniswap/v4-core/src/types/BeforeSwapDelta.sol";
 import {LPFeeLibrary} from "@uniswap/v4-core/src/libraries/LPFeeLibrary.sol";
+import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {Mandate} from "./libraries/MandateTypes.sol";
+import {PriceGuard} from "./libraries/PriceGuard.sol";
 import {MandateValidation} from "./libraries/MandateValidation.sol";
 
 /// @title MandateHook
@@ -45,6 +47,8 @@ contract MandateHook is BaseHook {
     error DynamicFeeUnsupported();
     /// @notice The constructor's initializer was the zero address.
     error ZeroInitializer();
+    /// @notice The pool has not been bound yet, so there is no price to guard.
+    error PoolNotBound();
 
     /// @notice The only address allowed to initialize the pool.
     address public immutable initializer;
@@ -186,7 +190,34 @@ contract MandateHook is BaseHook {
         if (block.number == openBlock) return;
         (, int24 tick,,) = StateLibrary.getSlot0(poolManager, _poolId);
         openTick = tick;
+        // Block numbers fit in uint64 for the life of any chain.
+        // forge-lint: disable-next-line(unsafe-typecast)
         openBlock = uint64(block.number);
+    }
+
+    /// @notice The Chainlink price as a tick of this pool (spec 7.4): feed decimals read from the feed, token
+    /// decimals from the pool's currencies, inversion and the staleness bound from the mandate. Reverts
+    /// `OracleStale` or `OracleInvalid` on a bad answer. Read-only: it moves no funds and no withdrawal uses it.
+    function oracleTick() public view returns (int24) {
+        if (!bound) revert PoolNotBound();
+        return PriceGuard.oracleTick(
+            ORACLE,
+            IERC20Metadata(Currency.unwrap(_poolKey.currency0)).decimals(),
+            IERC20Metadata(Currency.unwrap(_poolKey.currency1)).decimals(),
+            ORACLE_INVERTED,
+            ORACLE_MAX_AGE
+        );
+    }
+
+    /// @notice Runs the price guard (spec 7.2) as a read: reverts `PriceOutOfBand`, `OracleStale` or
+    /// `OracleInvalid` if it would fail. If no swap or action has opened the current block yet, the open is the
+    /// spot tick (what `_recordOpen` would store), so only the oracle condition can fail. Nothing calls it
+    /// yet: deposits, rebalances, passive redeploy and settlement will, withdrawals never.
+    function checkPriceGuard() public view {
+        (, int24 spot,,) = StateLibrary.getSlot0(poolManager, _poolId);
+        int24 open = block.number == openBlock ? openTick : spot;
+        PriceGuard.checkSpot(spot, open, PRICE_BAND_TICKS);
+        PriceGuard.checkOpen(open, oracleTick(), PRICE_BAND_TICKS);
     }
 
     function getHookPermissions() public pure override returns (Hooks.Permissions memory permissions) {

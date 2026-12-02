@@ -29,3 +29,12 @@ Nested submodules exceed the Windows path limit inside a git worktree. Install w
 - **Seeding liquidity before the vault exists.** The real hook refuses every outside add-liquidity, so tests seed a pool by etching `test/utils/MandateHookHarness.sol` (the real hook plus a permissive `_beforeAddLiquidity` and a `recordOpen()` wrapper) over the hook for one call, then restoring the real code (storage is kept). Production code has no such path. Replace it with the vault's own deposit once ticket 5 onward lands.
 - **Block-open storage.** `openTick` (int24) and `openBlock` (uint64) are public state, packed in one slot; the pool id is cached at binding. `_recordOpen()` reads `slot0` with `StateLibrary.getSlot0` and is called first in `_beforeSwap`; every later hook action must call it first too, because v4 skips the hook's callbacks for the hook's own actions.
 - **Quoter parity (README evidence, ticket 34).** `V4Quoter.quoteExactInputSingle` and `quoteExactOutputSingle` equal the real swap amounts in both directions, fuzzed (`testFuzz_F8_quoterMatchesSwap`), and a quote leaves the hook's stored open untouched.
+
+## Ticket 5: price guard library
+
+- **`src/libraries/PriceGuard.sol`** holds the Chainlink-to-tick conversion (spec 7.4), the staleness and validity checks and the two band checks. Errors: `OracleStale(updatedAt, maxAge)`, `OracleInvalid(answer, updatedAt)` (zero, negative, or a round never completed), `PriceOutOfBand(attempted, limit)` (ticks apart, band; the band is inclusive). The hook exposes two read-only views, `oracleTick()` and `checkPriceGuard()`; nothing calls them yet and withdrawals never will.
+- **Inversion** runs the same maths with the token decimals swapped and negates the tick, so the feed's quote direction is handled with the right decimals (the spec's "negate the tick" alone ignores the swap).
+- **Supported range:** feed answer below 2^128, every decimals value at most 36, raw token1/token0 price below 2^64 (the Q192 ratio must fit in 256 bits; above that it reverts). Prices so small their square root is under the pool minimum clamp to MIN_TICK (MAX_TICK when inverted). Real feeds (8 or 18 decimals) are far inside this.
+- **Staleness** is `updatedAt + oracleMaxAge >= block.timestamp`, so an answer exactly `oracleMaxAge` old is fresh; a future `updatedAt` is not stale.
+- **F-2 reference** is solmate's `wadLn` (ln price / ln 1.0001), a different algorithm from the library's integer sqrt plus `TickMath`.
+- **Mock:** `test/utils/MockV3Aggregator.sol` is tests only.
