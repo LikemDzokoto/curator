@@ -27,6 +27,7 @@ import {PriceGuard} from "./libraries/PriceGuard.sol";
 import {MandateValidation} from "./libraries/MandateValidation.sol";
 import {Valuation} from "./libraries/Valuation.sol";
 import {IntentSig} from "./libraries/IntentSig.sol";
+import {BoundsCheck} from "./libraries/BoundsCheck.sol";
 import {SlotOps} from "./libraries/SlotOps.sol";
 import {TokenOps} from "./libraries/TokenOps.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
@@ -139,6 +140,55 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
 
     /// @notice The nonce the curator's next intent must carry. Consumed only by a successful `_verifyIntent`.
     uint64 public curatorNonce;
+    /// @notice When the last rebalance executed (unix seconds; 0 until the first one). Packs with `curatorNonce`.
+    uint64 public lastRebalanceAt;
+    /// @notice Decision Receipts opened and not yet settled (spec 6.3: the cap is MAX_OPEN_RECEIPTS). Receipts arrive
+    /// in milestone 3, which increments it when one opens and decrements it when one settles.
+    uint16 public openReceipts;
+
+    /// @notice A rebalance reverts `TooManyOpenReceipts` once this many receipts are open (also a churn cap).
+    uint8 public constant MAX_OPEN_RECEIPTS = 8;
+
+    /// @notice Emitted by a successful rebalance (ticket 13 emits it, from the end of `executeRebalance`).
+    event RebalanceExecuted(
+        uint64 indexed nonce,
+        address indexed executor,
+        uint8 fromSlot,
+        uint8 toSlot,
+        int24 tickLower,
+        int24 tickUpper,
+        uint256 valueMovedBps,
+        uint256 receiptId
+    );
+
+    // The bounds of a rebalance (spec 6.3 part A). One error per rule; the same signatures are declared in
+    // BoundsCheck, which raises them (the hook declares them so its ABI carries them).
+    /// @notice Slot 0 is the full-range floor: no intent may touch it.
+    error FloorIsUntouchable();
+    /// @notice A slot id outside the allowed set (`fromSlot` 1 to 3 or IDLE, `toSlot` 1 to 3).
+    error BadSlot(uint8 slot);
+    /// @notice `moveBps` is outside 1 to 10_000.
+    error BadMoveBps(uint16 moveBps);
+    /// @notice The source slot holds no liquidity, so there is nothing to move.
+    error EmptySource(uint8 slot);
+    /// @notice The target slot already holds a different range.
+    error TargetSlotOccupied(uint8 slot);
+    /// @notice A range tick is not a multiple of the mandate's tick spacing.
+    error TickNotAligned(int24 tick, int24 tickSpacing);
+    /// @notice A range tick is outside the pool's usable ticks.
+    error TickOutOfRange(int24 tick);
+    /// @notice The range width is outside the mandate's min and max.
+    error WidthOutOfBounds(int24 width, int24 minWidth, int24 maxWidth);
+    /// @notice The center-to-center shift (IDLE: against the block-open tick) is above `maxTickShift`.
+    error ShiftTooLarge(uint24 limit, uint256 attempted);
+    /// @notice The epoch's rebalance count is already at `maxRebalancesPerEpoch`.
+    error TooManyRebalances(uint8 limit, uint16 done);
+    /// @notice The last rebalance was less than `minRebalanceInterval` ago; the next one is allowed at `earliest`.
+    error TooSoon(uint256 earliest, uint256 nowTs);
+    /// @notice MAX_OPEN_RECEIPTS receipts are already open.
+    error TooManyOpenReceipts(uint8 limit, uint16 open);
+    /// @notice The liquidity move of a rebalance (spec 6.2 steps 3 to 10) is not built yet: ticket 13 replaces it.
+    error RebalanceMoveNotBuilt();
 
     /// @notice The only address allowed to initialize the pool.
     address public immutable initializer;
@@ -259,6 +309,58 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         if (block.timestamp > r.deadline) revert Expired();
         curatorNonce = r.nonce + 1;
         emit IntentConsumed(r.nonce, digest);
+    }
+
+    /// @notice Execute the curator's signed `Rebalance` (spec 6.2). Permissionless: anyone may carry the signature.
+    /// Spec step 1 and 2 run here, before the pool is touched: the block open is recorded, the intent is verified
+    /// (signature, nonce, deadline), then every static bound (spec 6.3 part A) is checked, each with its own error.
+    /// A revert anywhere rolls everything back, nonce included.
+    function executeRebalance(Rebalance calldata r, bytes calldata sig)
+        external
+        nonReentrant
+        returns (uint256 receiptId)
+    {
+        if (!bound) revert PoolNotBound();
+        _recordOpen();
+        _verifyIntent(r, sig);
+        _checkBounds(r);
+        // TICKET 13 PLUGS IN BELOW: `_executeMove` is spec 6.2 steps 3 to 10 (poke, price guard, remove, epoch budget
+        // check = 6.3 part B, add, receipt, settle, RebalanceExecuted). `_afterRebalance` is the counter part of step 9.
+        receiptId = _executeMove(r);
+        _afterRebalance();
+    }
+
+    /// @dev Every static bound of spec 6.3 part A, before the pool is touched. Reads state, writes none.
+    function _checkBounds(Rebalance calldata r) internal view {
+        BoundsCheck.checkMove(_slots, r, TICK_SPACING, MIN_WIDTH, MAX_WIDTH, MAX_TICK_SHIFT, openTick);
+        BoundsCheck.checkRate(
+            _epochStats[currentEpoch()].rebalances,
+            MAX_REBALANCES_PER_EPOCH,
+            lastRebalanceAt,
+            MIN_REBALANCE_INTERVAL,
+            openReceipts,
+            MAX_OPEN_RECEIPTS
+        );
+    }
+
+    /// @dev Spec 6.2 steps 3 to 10 minus the counters. Ticket 13 replaces this body. Until then it reverts, so the
+    /// shipped hook can never record a rebalance that moved nothing. Virtual only so a test harness can stand in.
+    function _executeMove(Rebalance calldata) internal virtual returns (uint256) {
+        _moveNotBuilt();
+        return 0;
+    }
+
+    function _moveNotBuilt() private pure {
+        revert RebalanceMoveNotBuilt();
+    }
+
+    /// @dev Spec 6.2 step 9, counters: the epoch's rebalance count and the time of the last rebalance. (The nonce was
+    /// consumed by `_verifyIntent`.) Ticket 13 adds `movedBps`, `lastCuratorActionAt` and `passive = false` here.
+    function _afterRebalance() internal {
+        _epochStats[currentEpoch()].rebalances += 1;
+        // Timestamps fit in uint64 for the life of any chain.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        lastRebalanceAt = uint64(block.timestamp);
     }
 
     /// @notice The pool this hook is bound to. All zero until the pool is initialized.
