@@ -60,7 +60,9 @@ library BoundsCheck {
     ) public view {
         Mandate memory m = IMandateView(address(this)).mandate();
         checkMove(slots, r, m.tickSpacing, m.minWidth, m.maxWidth, m.maxTickShift, openTick);
-        checkRate(epochRebalances, m.maxRebalancesPerEpoch, lastRebalanceAt, m.minRebalanceInterval, openReceipts, MAX_OPEN_RECEIPTS);
+        checkRate(
+            epochRebalances, m.maxRebalancesPerEpoch, lastRebalanceAt, m.minRebalanceInterval, openReceipts, MAX_OPEN_RECEIPTS
+        );
     }
 
     /// @notice Spec 6.3 part A, first four bullets, in the spec's order: slots and share, target slot rule, tick

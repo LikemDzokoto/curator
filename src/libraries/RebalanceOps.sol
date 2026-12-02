@@ -60,10 +60,15 @@ library RebalanceOps {
         }
 
         // Step 6: part B, before the move is committed. The value is at the block-open price, like nav.
-        movedBps = BoundsCheck.checkBudget(epoch.movedBps, Valuation.value(out0, out1, sqrtOpen), navBefore, IMandateView(address(this)).mandate().maxMoveBpsPerEpoch);
+        movedBps = BoundsCheck.checkBudget(epoch.movedBps, Valuation.value(out0, out1, sqrtOpen), navBefore, _limit());
 
         // Step 7: the target takes what the new range can absorb at spot (never more than out0 and out1).
         (uint160 sqrtSpot,,,) = StateLibrary.getSlot0(pm, key.toId());
         delta = delta + SlotOps.placeIn(pm, key, slots, r, sqrtSpot, out0, out1);
+    }
+
+    /// @dev The epoch budget, read from the hook's own mandate (this library runs as the hook).
+    function _limit() private view returns (uint16) {
+        return IMandateView(address(this)).mandate().maxMoveBpsPerEpoch;
     }
 }
