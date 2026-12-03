@@ -23,7 +23,7 @@ Mandate
 
 **Project ID**
 
-HK-UHI11-1322
+*(enter your Project ID)*
 
 **Submission type**
 

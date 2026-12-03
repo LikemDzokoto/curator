@@ -1,6 +1,6 @@
 # Progress Update 2 (sent late; was due Nov 30)
 
-Draft for the operator to send if the form still accepts it. Not sent. Project: Mandate, HK-UHI11-1322, solo.
+Draft for the operator to send if the form still accepts it. Not sent. Project: Mandate, solo.
 
 ---
 

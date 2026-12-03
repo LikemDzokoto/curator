@@ -1,6 +1,6 @@
 # Mandate: architecture
 
-A Uniswap v4 hook that turns "trust the curator" into limits the pool enforces, and prices every curator decision afterwards. Built for the UHI11 Hookathon (Active Management & Curated Liquidity), solo, Project ID HK-UHI11-1322. Vocabulary: [GLOSSARY.md](GLOSSARY.md). Decisions: [docs/adr/](docs/adr/).
+A Uniswap v4 hook that turns "trust the curator" into limits the pool enforces, and prices every curator decision afterwards. Built for the UHI11 Hookathon (Active Management & Curated Liquidity), solo. Vocabulary: [GLOSSARY.md](GLOSSARY.md). Decisions: [docs/adr/](docs/adr/).
 
 > **Scope change 2026-12-03 (ADR 0012):** the agents no longer build the frontend pages or the Vercel deploy. They build a data layer in `frontend/` (functions and hooks); the operator builds the pages from the specification in the README. Where this file says "the deployed frontend", read it as the operator's own work.
 

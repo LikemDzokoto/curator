@@ -2,7 +2,7 @@
 
 ![Walkthrough: deposit, a refused curator move, a passing move signed and executed, a replayed intent refused, a receipt settled, a withdrawal, the 14-day replay](docs/media/demo.gif)
 
-*The app driving the deployed contracts on a local fork of Unichain Sepolia (anvil), so every transaction is real contract execution but nothing was broadcast. The price was first swapped back inside the guard's band on the fork. [MP4 version](docs/media/demo.mp4).*
+*Deposit → a curator move refused for jumping too far → a move inside the limits checked, signed and executed → the same signed intent replayed and refused → a receipt settled against doing nothing → withdraw. Recorded on a local fork of Unichain Sepolia.*
 
 ![Mandate: moves outside the mandate are refused, moves that pass are priced, withdrawal stays open](docs/images/hero.svg)
 
@@ -12,7 +12,7 @@
 
 > A depositor who hands liquidity to a curator cannot see what the curator is allowed to do, and cannot tell whether a rebalance beat doing nothing. Mandate fixes both on chain: **a move outside the mandate reverts**, and **every move that passes gets a Decision Receipt** measured against the position it replaced.
 
-UHI11 Hookathon, track *Active Management & Curated Liquidity*. Solo build by Likem Dzokoto, Project ID **HK-UHI11-1322**.
+UHI11 Hookathon, track *Active Management & Curated Liquidity*.
 
 **Live:** [mandate-eta.vercel.app](https://mandate-eta.vercel.app) (landing page and app) · **Hook:** [`0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0`](https://sepolia.uniscan.xyz/address/0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0) (Unichain Sepolia) · **Addresses:** [docs/testnet.md](docs/testnet.md) · **Demo video:** *link added at submission*
 
@@ -246,7 +246,3 @@ The first compile takes several minutes. Local chain demo: start `anvil`, then `
 No partner integrations.
 
 Chainlink is used only as an oracle dependency: the ETH/USD feed `0xd9c93081210dFc33326B2af4C2c11848095E6a9a`, read through `latestRoundData` in `src/libraries/PriceGuard.sol` (interface: `src/interfaces/AggregatorV3Interface.sol`).
-
-## Hackathon disclosure
-
-Built for the Uniswap Hook Incubator cohort UHI11 Hookathon, December 2026, solo by Likem Dzokoto with AI coding agents. Project ID **HK-UHI11-1322**. The code was newly written during the hookathon; the repository's history starts on 2026-12-01.

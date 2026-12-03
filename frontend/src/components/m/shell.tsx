@@ -140,7 +140,7 @@ export function Footer() {
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-5 py-8 text-xs text-fg-4">
         <div className="flex items-center gap-3">
           <Wordmark className="opacity-70" />
-          <span>UHI11 Hookathon · HK-UHI11-1322 · no audit, testnet only</span>
+          <span>UHI11 Hookathon · no audit, testnet only</span>
         </div>
         <span className="num">refuse before · price after · exit always</span>
       </div>
