@@ -270,3 +270,11 @@ Measured on this machine with a warm compile cache the whole suite takes about 2
 - **Gas.** `docs/gas.txt` comes from one scenario (`test/Mandate.Gas.t.sol`) with the hook placed by CREATE2 at a mined address, because `--gas-report` does not attribute calls to a hook placed with `deployCodeTo`. Single samples on local tokens and a mock oracle. The scenario needs `fs_permissions` read on `./src` and `./docs` for `test/Mandate.Audit.t.sol`.
 - **Mock oracle.** `MockV3Aggregator` does not appear in `src/` or `frontend/`. Two departures from the ticket's wording: `script/Deploy.s.sol` (anvil only, `run()` refuses other chains) imports it from `test/utils/`, and attack, invariant and gas tests use it as well as unit and fuzz tests. Details in `docs/test-counts.md`. The testnet deploy (ticket 27) must use the real Chainlink feed and must not call `deployAll`.
 - **Size.** `forge build --sizes`: MandateHook runtime 22,331 B of 24,576 (2,245 B headroom); MandateLens 4,405 B.
+
+### Demo script (ticket 26)
+
+- `forge script script/Demo.s.sol` plays the whole flow in the script's EVM with warps. A broadcast cannot warp a chain, so the same steps are five entry points that `script/demo-anvil.sh` broadcasts to anvil, moving its clock between them; testnet uses the same entry points and a real hour. Price-guarded actions come before the swaps inside each phase, because forge re-simulates a phase's transactions in one block.
+- Refused intents are validly signed, simulated against the chain's state and never sent.
+- `Deploy.s.sol` now deploys the lens before `initialize` and has a `_beforePoolInit` seam, so the demo's first deposit is the transaction right after `initialize` (steering 13). The lens address on a fresh anvil changes; the hook's does not depend on this.
+- On a fresh anvil (block 0) a guarded action reads `openBlock == 0` as "recorded this block" and refuses; the driver mines one block first. No live chain is at block 0, so the hook is unchanged.
+- Curator pay is disabled (`perfFeeBps` 0). The high-water mark still moves with the cumulative receipts, so after a positive then a negative receipt the total is below the mark; nothing is minted.
