@@ -12,9 +12,9 @@ UHI11 Hookathon, track *Active Management & Curated Liquidity*. Solo build by Li
 
 **Live:** [mandate-eta.vercel.app](https://mandate-eta.vercel.app) (landing page and app) · **Hook:** [`0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0`](https://sepolia.uniscan.xyz/address/0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0) (Unichain Sepolia) · **Addresses:** [docs/testnet.md](docs/testnet.md) · **Demo video:** *link added at submission*
 
-![The Mandate app on Unichain Sepolia: landing page, a refused move, the live pool, receipts, the 14-day replay and exit](docs/media/demo.gif)
+![Walkthrough: deposit, a refused curator move, a passing move signed and executed, a replayed intent refused, a receipt settled, a withdrawal, the 14-day replay](docs/media/demo.gif)
 
-*Screen recording of the app reading live testnet state (no wallet connected). [MP4 version](docs/media/demo.mp4).*
+*The app driving the deployed contracts on a local fork of Unichain Sepolia (anvil), so every transaction is real contract execution but nothing was broadcast. The price was first swapped back inside the guard's band on the fork. [MP4 version](docs/media/demo.mp4).*
 
 ## Check it yourself (no wallet, no keys)
 

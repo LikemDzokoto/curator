@@ -19,7 +19,10 @@ export async function sendCall(client: PublicClient, wallet: WalletClient, call:
     const expected = await client.getChainId();
     if (chainId !== expected) return { kind: "failed", message: `Wallet is on chain ${chainId}; switch it to chain ${expected}` };
     const { request } = await client.simulateContract({ account, address: call.address, abi: call.abi, functionName: call.functionName, args: call.args });
-    const hash = await wallet.writeContract({ ...(request as object), account, chain: null } as never);
+    // Headroom over the estimate: a rebalance's nested PoolManager calls can run out of gas at the exact estimate
+    // (the 63/64 rule), which a wallet that sends the estimate unchanged would mine as a revert.
+    const estimate = await client.estimateContractGas({ account, address: call.address, abi: call.abi, functionName: call.functionName, args: call.args } as never);
+    const hash = await wallet.writeContract({ ...(request as object), account, chain: null, gas: (estimate * 13n) / 10n } as never);
     return { kind: "sent", hash };
   } catch (e) {
     return toOutcome(e);
