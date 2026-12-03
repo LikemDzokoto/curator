@@ -67,7 +67,7 @@ The "deployed" milestone is 4. Cut order and the Dec 3 06:00 UTC check are in AD
 
 ## Specialist review
 
-**Smart contracts, money-handling tickets only** (ADR 0010): the vault core, deposit and withdraw (tickets 8 to 10), execute rebalance (13), passive fallback (14), receipt open and settle (18, 19), high-water-mark pay (21) and the invariant and attack suites (22 to 24) are reviewed by the specialist reviewer first. All other tickets get the normal review only.
+**Smart contracts, money-handling tickets only** (ADR 0010): the vault core, deposit and withdraw (tickets 8 to 10), execute rebalance (13), passive fallback (14), receipt open and settle (18, 19) and high-water-mark pay (21) are reviewed by the specialist reviewer first. All other tickets, including the invariant and attack suites (22 to 24, dropped by operator decision on 2026-12-02), get the normal review only.
 
 ## Commands
 
