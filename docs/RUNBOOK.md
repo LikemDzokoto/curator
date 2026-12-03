@@ -1,6 +1,6 @@
 # Runbook
 
-Exact commands for the local (anvil) deployment. Nothing here touches a public network.
+Exact commands for the local (anvil) deployment. Everything up to the Testnet section is local.
 
 ## Environment variables
 
@@ -75,9 +75,9 @@ Fields: `chainId`, `hook`, `poolManager`, `usdc`, `weth`, `currency0`, `currency
 
 ## Testnet (Unichain Sepolia)
 
-Demo on testnet (after the deploy): run the same five entry points by hand with `--sig "start()"` and so on, waiting a real hour before `push()` and before `finish()`. It reads `deployments/<chainId>.json`, signs as curator with `CURATOR_KEY` (default `PRIVATE_KEY`, so the mandate's curator must then be the deployer), deposits `DEMO_WETH` (default 0.02) if the vault is empty, and needs the deployer to hold wrapped WETH (about 0.04) and mock USDC already. If the market has moved the oracle away from the pool, run `--sig "realign()"` first. Receipt signs depend on the real market there: they are logged, not required. This path has not been run yet.
+Demo on testnet (after the deploy): run the same five entry points by hand with `--sig "start()"` and so on, waiting a real hour before `push()` and before `finish()`. It reads `deployments/<chainId>.json`, signs as curator with `CURATOR_KEY` (default `PRIVATE_KEY`, so the mandate's curator must then be the deployer), deposits `DEMO_WETH` (default 0.02) if the vault is empty, and needs the deployer to hold wrapped WETH (about 0.04) and mock USDC already. If the market has moved the oracle away from the pool, run `--sig "realign()"` first. Receipt signs depend on the real market there: they are logged, not required. On 2026-12-03 `start()` was broadcast; see [testnet.md](testnet.md) for the state of the later phases.
 
-Later ticket (ticket 27). It uses canonical WETH, our own mock USDC, the real Chainlink feed and the chain's PoolManager from the environment, and needs the operator's `factory config allow "forge script"` and a funded key in `.env`.
+Deploy: `forge script script/DeployTestnet.s.sol --rpc-url "$RPC_URL"` (add `--broadcast` after the dry run). It uses canonical WETH, our own mock USDC, the real Chainlink feed and the chain's PoolManager, and needs `factory config allow "forge script"` and a funded key in `.env`. It was run on 2026-12-03: addresses, verification links, what has run and what is pending are in [testnet.md](testnet.md).
 
 ## Frontend against the local anvil
 
@@ -90,4 +90,4 @@ npm run abi      # only after the hook's ABI changes: copies out/MandateHook.sol
 npm run dev      # http://localhost:5173
 ```
 
-Without `deployments/31337.json` the Pool Overview shows "Run the local deploy first". `VITE_CHAIN_ID=1301` selects Unichain Sepolia (reads `deployments/1301.json`, which does not exist until ticket 27) and `VITE_RPC_URL` overrides the RPC. `npm run test:anvil` starts its own anvil, deploys, and checks the app's `mandate()` read against `cast call` at the same block.
+Without `deployments/31337.json` the Pool Overview shows "Run the local deploy first". `VITE_CHAIN_ID=1301` selects Unichain Sepolia (reads `deployments/1301.json`) and `VITE_RPC_URL` overrides the RPC. `npm run test:anvil` starts its own anvil, deploys, and checks the app's `mandate()` read against `cast call` at the same block.
