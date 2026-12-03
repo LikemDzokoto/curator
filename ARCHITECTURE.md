@@ -2,6 +2,8 @@
 
 A Uniswap v4 hook that turns "trust the curator" into limits the pool enforces, and prices every curator decision afterwards. Built for the UHI11 Hookathon (Active Management & Curated Liquidity), solo, Project ID HK-UHI11-1322. Vocabulary: [GLOSSARY.md](GLOSSARY.md). Decisions: [docs/adr/](docs/adr/).
 
+> **Scope change 2026-12-03 (ADR 0012):** the agents no longer build the frontend pages or the Vercel deploy. They build a data layer in `frontend/` (functions and hooks); the operator builds the pages from the specification in the README. Where this file says "the deployed frontend", read it as the operator's own work.
+
 ## Core flow (what a judge must see work, in 3 minutes)
 
 1. Open the deployed frontend (Unichain Sepolia, no wallet needed): pool, hook address, the immutable mandate and the latest receipt, all read from chain.
@@ -60,8 +62,7 @@ On chain: `Mandate`, `Slot {tickLower, tickUpper, liquidity}` ×4, `idle0/idle1`
 1. **Skeleton** (starter mode stops here): repo, CI, hook with 4 permissions, binding and gates, block-open snapshot with V4Quoter parity, price guard, Deploy script on anvil, frontend scaffold reading `mandate()`.
 2. **Plain Mandate:** vault core, signed intents, bounds, fallback, track record; Python replay in parallel.
 3. **Receipts:** open, settle, fee-equivalence fuzz, high-water-mark pay, invariants, attacks, coverage.
-4. **Frontend and deploy (deployed):** Demo script, testnet deploy, Pool Overview, Mandate and console, Receipts, Refused moves and Exit, Replay, Vercel.
-5. **Docs and submission drafts.**
+4. **Demo, deploy, data layer and submission (deployed):** demo script, testnet deploy, frontend data layer, README with the page specification, video script (ADR 0012; was milestones 4 and 5).
 
 The "deployed" milestone is 4. Cut order and the Dec 3 06:00 UTC check are in ADR 0008.
 
