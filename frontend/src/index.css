@@ -169,3 +169,6 @@
     scroll-behavior: auto !important;
   }
 }
+
+.lnk { color: var(--fg); text-decoration: underline; text-decoration-color: var(--line-2, rgb(255 255 255 / .2)); text-underline-offset: 4px; transition: text-decoration-color .2s; }
+.lnk:hover { text-decoration-color: var(--accent); }

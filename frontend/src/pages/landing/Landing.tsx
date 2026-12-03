@@ -3,13 +3,13 @@ import { ArrowDown, Check, Minus, X } from "lucide-react";
 import { LineSeries, LineStyle } from "lightweight-charts";
 import { cn } from "@/lib/utils";
 import { REPO, addressUrl, chain } from "@/lib/env";
+import { HOOK, coreContracts, libraries, sourcifyUrl } from "@/lib/contracts";
 import { useReplayFile } from "@/data/replayFile";
 import { BtnLink, CopyBtn, CountUp, Eyebrow, Pill, type Tone } from "@/components/m/kit";
 import { Footer, TopBar } from "@/components/m/shell";
 import { LWChart } from "@/components/m/lw";
 import { Loop } from "./Loop";
 
-const HOOK = "0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0";
 
 export function Landing() {
   return (
@@ -23,6 +23,7 @@ export function Landing() {
       <Proof />
       <Run />
       <Closing />
+      <Contracts />
       <Footer />
     </div>
   );
@@ -361,6 +362,41 @@ function Closing() {
         <div className="mt-10 flex flex-wrap justify-center gap-3">
           <BtnLink href="/pool" variant="accent" size="lg" arrow>Open the vault</BtnLink>
           <BtnLink href="/receipts" variant="ghost" size="lg" arrow>Read the receipts</BtnLink>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Contracts() {
+  return (
+    <section id="contracts" className="scroll-mt-20 border-t border-line">
+      <div className="mx-auto max-w-[1240px] px-5 py-20">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <Eyebrow>Deployed · Unichain Sepolia (1301)</Eyebrow>
+            <h2 className="display mt-3 text-[36px] leading-[1.05] text-fg md:text-[44px]">The contracts.</h2>
+          </div>
+          <p className="max-w-[420px] text-[14px] leading-6 text-fg-3">Ours are verified on Sourcify, along with {libraries.length} linked libraries listed in the <a href="/docs#deployments" className="text-fg underline decoration-line-2 underline-offset-4 hover:decoration-accent">docs</a>.</p>
+        </div>
+        <div className="mt-10 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {coreContracts.map((c) => (
+            <div key={c.address} className="group rounded-2xl border border-line bg-raise p-5 transition-colors hover:border-line-2 hover:bg-raise-2">
+              <div className="flex items-center justify-between gap-3">
+                <p className="font-medium text-fg">{c.name}</p>
+                {c.verified ? (
+                  <a href={sourcifyUrl(c.address)} target="_blank" rel="noreferrer"><Pill tone="good" dot>Verified</Pill></a>
+                ) : (
+                  <span className="text-[12px] text-fg-4">external</span>
+                )}
+              </div>
+              <p className="mt-1 text-[13px] text-fg-3">{c.note}</p>
+              <div className="mt-4 flex items-center gap-1 rounded-lg border border-line bg-well px-3 py-2">
+                <a href={`https://sepolia.uniscan.xyz/address/${c.address}`} target="_blank" rel="noreferrer" className="num min-w-0 flex-1 truncate text-[12px] text-fg-2 hover:text-accent">{c.address}</a>
+                <CopyBtn text={c.address} label={`Copy ${c.name} address`} />
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </section>

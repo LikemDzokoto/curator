@@ -7,6 +7,7 @@ import { Receipts } from "@/pages/Receipts";
 import { Refused } from "@/pages/Refused";
 import { Exit } from "@/pages/Exit";
 import { Replay } from "@/pages/Replay";
+import { Docs } from "@/pages/Docs";
 
 const pages: Record<string, () => React.JSX.Element> = {
   "/": Landing,
@@ -16,6 +17,7 @@ const pages: Record<string, () => React.JSX.Element> = {
   "/refused": Refused,
   "/exit": Exit,
   "/replay": Replay,
+  "/docs": Docs,
 };
 
 export function App() {

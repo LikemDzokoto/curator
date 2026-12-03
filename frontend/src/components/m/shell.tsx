@@ -99,9 +99,11 @@ export function TopBar({ landing }: { landing?: boolean }) {
         <Wordmark />
         {landing ? (
           <nav className="ml-auto hidden items-center gap-1 text-[13px] text-fg-3 md:flex">
-            {[["#problem", "Problem"], ["#how", "How it works"], ["#proof", "Proof"], ["#run", "Run it"]].map(([h, l]) => (
+            {[["/#how", "How it works"], ["/#proof", "Proof"], ["/#contracts", "Contracts"]].map(([h, l]) => (
               <a key={h} href={h} className="rounded-full px-3 py-1.5 transition-colors hover:bg-raise-2 hover:text-fg">{l}</a>
             ))}
+            <Link href="/docs" className="rounded-full px-3 py-1.5 transition-colors hover:bg-raise-2 hover:text-fg">Docs</Link>
+            <a href="/deck/" className="rounded-full px-3 py-1.5 transition-colors hover:bg-raise-2 hover:text-fg">Slide deck</a>
             <a href={REPO} target="_blank" rel="noreferrer" className="rounded-full px-3 py-1.5 transition-colors hover:bg-raise-2 hover:text-fg">GitHub ↗</a>
           </nav>
         ) : (
