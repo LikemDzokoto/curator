@@ -22,10 +22,10 @@ contract ReadmeTest is Test {
         _has(r, "CuratedLP", id);
         _has(r, "git -c core.longpaths=true clone --recurse-submodules", id);
         id = "AC-9.2";
-        _has(r, "No partner integrations.", id);
+        _has(r, "## Partner integrations", id);
         _has(r, "0xd9c93081210dFc33326B2af4C2c11848095E6a9a", id);
         _has(r, "src/libraries/PriceGuard.sol", id);
-        assertEq(vm.split(r, "No partner integrations.").length, 2, "AC-9.2: exactly one partner line");
+        assertEq(vm.split(r, "## Partner integrations").length, 2, "AC-9.2: exactly one partner section");
     }
 
     function test_AC121_AC122_thePageSpecificationCoversSixPagesAndSaysWhereTheyLive() public view {
