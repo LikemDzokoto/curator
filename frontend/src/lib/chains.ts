@@ -1,7 +1,7 @@
 import { defineChain } from "viem";
 import { anvil } from "viem/chains";
 
-/** Unichain Sepolia testnet (1301). Its deployment file, deployments/1301.json, does not exist until ticket 27. */
+/** Unichain Sepolia testnet (1301). Its deployment file is deployments/1301.json (see docs/testnet.md). */
 export const unichainSepolia = defineChain({
   id: 1301,
   name: "Unichain Sepolia",

@@ -23,6 +23,8 @@ broadcast/
 
 # Written by script/Deploy.s.sol on each run; see deployments/31337.example.json
 deployments/31337.json
+# Written by script/Demo.s.sol (the demo router's address)
+deployments/*.demo.json
 
 # frontend
 frontend/node_modules/

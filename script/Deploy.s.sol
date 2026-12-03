@@ -17,6 +17,7 @@ import {MandateHook} from "../src/MandateHook.sol";
 import {MandateLens, IMandateHook} from "../src/MandateLens.sol";
 import {Mandate} from "../src/libraries/MandateTypes.sol";
 import {PriceGuard} from "../src/libraries/PriceGuard.sol";
+import {AggregatorV3Interface} from "../src/interfaces/AggregatorV3Interface.sol";
 import {MockV3Aggregator} from "../test/utils/MockV3Aggregator.sol";
 import {MandateMockToken} from "./mocks/MandateMockToken.sol";
 
@@ -59,7 +60,7 @@ contract Deploy is Script {
         int24 oracleTick;
     }
 
-    function run() external {
+    function run() external virtual {
         require(block.chainid == 31337, "Deploy: anvil only (chain 31337)");
         uint256 pk = vm.envUint("PRIVATE_KEY");
         address broadcaster = vm.addr(pk);
@@ -93,8 +94,14 @@ contract Deploy is Script {
 
         d.poolManager = address(new PoolManager(initializer));
         d.aggregator = address(new MockV3Aggregator(FEED_DECIMALS, MOCK_ETH_USD));
+        _deployVault(d);
+    }
 
-        Mandate memory m = defaultMandate(curator, d.aggregator, d.oracleInverted);
+    /// @dev Mines and deploys the hook and the lens against `d.poolManager` and `d.aggregator` (both already set, with
+    /// the tokens, curator and initializer), and initializes the pool at the feed's tick.
+    function _deployVault(Deployment memory d) internal {
+        address initializer = d.initializer;
+        Mandate memory m = defaultMandate(d.curator, d.aggregator, d.oracleInverted);
         bytes memory args = abi.encode(IPoolManager(d.poolManager), m, initializer);
         address mined;
         (mined, d.salt) = HookMiner.find(CREATE2_DEPLOYER, FLAGS, type(MandateHook).creationCode, args);
@@ -116,19 +123,23 @@ contract Deploy is Script {
             tickSpacing: TICK_SPACING,
             hooks: IHooks(mined)
         });
+        (, int256 answer,,,) = AggregatorV3Interface(d.aggregator).latestRoundData();
+        require(answer > 0, "Deploy: bad feed answer");
         int24 startTick = PriceGuard.tickFromAnswer(
-            uint256(MOCK_ETH_USD),
-            FEED_DECIMALS,
+            uint256(answer),
+            AggregatorV3Interface(d.aggregator).decimals(),
             IERC20Metadata(Currency.unwrap(d.currency0)).decimals(),
             IERC20Metadata(Currency.unwrap(d.currency1)).decimals(),
             d.oracleInverted
         );
+        // The read-only views live in the stateless lens (steering 21), which the frontend reads from deployments/<chainId>.json.
+        // It only stores the hook's address, so it goes in before `initialize`: the demo's first deposit follows that at once.
+        d.lens = address(new MandateLens(IMandateHook(mined)));
+        _beforePoolInit(d);
         IPoolManager(d.poolManager).initialize(key, TickMath.getSqrtPriceAtTick(startTick));
 
         d.poolId = key.toId();
         (, d.poolTick,,) = StateLibrary.getSlot0(IPoolManager(d.poolManager), d.poolId);
-        // The read-only views live in the stateless lens (steering 21), which the frontend reads from deployments/<chainId>.json.
-        d.lens = address(new MandateLens(IMandateHook(mined)));
         // Now bound: read the lens's oracle view and compare.
         d.oracleTick = MandateLens(d.lens).oracleTick();
         int256 diff = int256(d.poolTick) - int256(d.oracleTick);
@@ -140,6 +151,10 @@ contract Deploy is Script {
         require(dist <= m.priceBandTicks, "Deploy: pool is not at the oracle tick");
         require(MandateHook(mined).bound(), "Deploy: hook did not bind");
     }
+
+    /// @dev Runs in the broadcast just before the pool is initialized (`d.hook` and `d.lens` exist). Demo.s.sol approves
+    /// its first deposit here.
+    function _beforePoolInit(Deployment memory d) internal virtual {}
 
     /// @notice Token order is by address. The feed quotes USD per ETH, i.e. USDC per WETH, so it matches the
     /// library's non-inverted convention (token1 per token0) exactly when WETH is currency0. When USDC sorts
@@ -190,11 +205,14 @@ contract Deploy is Script {
         vm.serializeAddress(k, "currency1", Currency.unwrap(d.currency1));
         vm.serializeAddress(k, "aggregator", d.aggregator);
         vm.serializeBool(k, "oracleInverted", d.oracleInverted);
-        vm.serializeBytes32(k, "poolId", PoolId.unwrap(d.poolId));
+        // Written for anvil only. Public deployment files are committed and leave it out: readers derive it from
+        // the hook's poolKey().
+        if (block.chainid == 31337) vm.serializeBytes32(k, "poolId", PoolId.unwrap(d.poolId));
         vm.serializeAddress(k, "curator", d.curator);
         vm.serializeAddress(k, "initializer", d.initializer);
         string memory json = vm.serializeUint(k, "deploymentBlock", startBlock);
-        vm.writeJson(json, "./deployments/31337.json");
-        console.log("wrote deployments/31337.json");
+        string memory path = string.concat("./deployments/", vm.toString(block.chainid), ".json");
+        vm.writeJson(json, path);
+        console.log("wrote", path);
     }
 }
