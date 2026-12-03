@@ -5,6 +5,8 @@ import {Test, console2} from "forge-std/Test.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
+import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {PoolSwapTest} from "@uniswap/v4-core/src/test/PoolSwapTest.sol";
 import {SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {MandateHook} from "../src/MandateHook.sol";
@@ -62,16 +64,22 @@ contract ReceiptMathTest is Test {
         assertEq(m.supply(), 10_000e18 + 3000900270081024307 + 3001800810324121543, "AC-5.2 supply");
     }
 
-    // AC-5.3, U-51
-    function test_AC53_U51_aSmallerRecoveryStaysBelowTheMarkAndPaysNothing() public {
-        m.settle(30e18, NAV);
-        m.settle(-50e18, NAV);
+    // AC-5.5, U-51: highWater 30 and cumulative 30, then -50, then +40: both mint nothing and the mark stays
+    function test_U51_aSmallerRecoveryStaysBelowTheMarkAndPaysNothing() public {
+        _check(30e18, 30e18, 30e18, 3e18, 30e18, 3000900270081024307); // AC-5.5 given
+        uint256 supply = m.supply();
+        _check(-50e18, -20e18, 0, 0, 30e18, 0);
         _check(40e18, 20e18, 0, 0, 30e18, 0);
+        assertEq(m.supply(), supply, "AC-5.5: nothing minted on either");
     }
 
+    // AC-5.7 (test A-4, bad-then-fix), AC-5.8, U-51
     function test_U51_aLossOfXThenAGainOfXPaysNothing() public {
-        _check(-20e18, -20e18, 0, 0, 0, 0); // a first negative receipt leaves the mark at 0
-        _check(20e18, 0, 0, 0, 0, 0); // cumulative == mark pays nothing
+        uint256 supply = m.supply();
+        _check(-20e18, -20e18, 0, 0, 0, 0); // AC-5.8: a first negative receipt leaves the mark at 0, mints nothing
+        assertEq(m.supply(), supply, "AC-5.8: nothing minted");
+        _check(20e18, 0, 0, 0, 0, 0); // AC-5.7: cumulative ends at 0, the mark stays 0
+        assertEq(m.supply(), supply, "AC-5.7: zero shares at both settlements");
     }
 
     function test_U50_zeroGuardsAndRoundingToZeroNeverRevert() public pure {
@@ -257,7 +265,7 @@ contract MandatePayTest is PayBase {
         assertApproxEqAbs(d0 + d1, FullMath.mulDiv(nav - fee, mine, supply), 20, "others: their part of nav - fee");
     }
 
-    function test_U51_AC53_belowOrExactlyAtTheMarkPaysNothingAndALossThenTheSameGainPaysNothing() public {
+    function test_U51_belowOrExactlyAtTheMarkPaysNothingAndALossThenTheSameGainPaysNothing() public {
         _positiveReady(1);
         uint256 snap = vm.snapshotState();
         int256 v = h.settleReceipt(1);
@@ -330,17 +338,45 @@ contract MandatePayTest is PayBase {
         assertGt(taken, earned, "pay exceeds ALL the fees earned, not 10% of them");
     }
 
-    // AC-5.4: no claim, withdrawFees or accrued-balance function
-    function test_AC54_theHookHasNoClaimWithdrawFeesOrAccruedFunction() public view {
+    // AC-5.3, I-4: five positive receipts through the real hook leave the curator's tokens alone and add only shares
+    function test_I4_fivePositiveReceiptsRaiseOnlyTheCuratorsShares() public {
+        IERC20(Currency.unwrap(currency0)).transfer(_curator(), 7e18);
+        IERC20(Currency.unwrap(currency1)).transfer(_curator(), 11e18);
+        assertEq(h.balanceOf(_curator()), 0);
+        uint256 paid;
+        for (uint256 id = 1; id <= 5; id++) {
+            if (id == 5) _next(1 days); // the mandate allows four rebalances per epoch
+            _positiveReady(1);
+            uint256 held = h.balanceOf(_curator());
+            vm.recordLogs();
+            int256 v = h.settleReceipt(id);
+            (uint256 n, uint256 shares,) = _paidEvents(vm.getRecordedLogs());
+            assertGt(v, 0, "AC-5.3: a positive gain");
+            assertEq(n, 1, "AC-5.3: one CuratorPaid");
+            assertGt(shares, 0);
+            assertEq(h.balanceOf(_curator()) - held, shares, "AC-5.3: shares rise by the CuratorPaid amount");
+            paid += shares;
+        }
+        assertEq(_bal(currency0, _curator()), 7e18, "AC-5.3: token0 unchanged");
+        assertEq(_bal(currency1, _curator()), 11e18, "AC-5.3: token1 unchanged");
+        assertEq(h.balanceOf(_curator()), paid, "AC-5.3: the only increase is vault shares");
+    }
+
+    // AC-5.3: the hook exposes no claim, withdrawFees or accrued-balance function
+    function test_I4_theHookHasNoClaimWithdrawFeesOrAccruedFunction() public view {
         string memory json = vm.readFile("out/MandateHook.sol/MandateHook.json");
         string[] memory names = abi.decode(vm.parseJson(json, "$.abi[*].name"), (string[]));
+        bool sawSettle;
         for (uint256 i; i < names.length; i++) {
+            if (keccak256(bytes(names[i])) == keccak256("settleReceipt")) sawSettle = true;
             string memory n = vm.toLowercase(names[i]);
             assertFalse(vm.contains(n, "claim"), names[i]);
             assertFalse(vm.contains(n, "accrue"), names[i]);
             assertFalse(vm.contains(n, "withdrawfee"), names[i]);
+            // an accrued balance under another name: an amount "payable" to the curator later
             assertFalse(vm.contains(n, "payable"), names[i]);
         }
+        assertTrue(sawSettle, "the scan really read the hook ABI");
     }
 }
 
