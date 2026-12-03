@@ -89,7 +89,7 @@ A depositor picks a set of limits instead of trusting a manager, and can check e
 
 **Prior art and what is different** (if asked)
 
-Zenith (UHI11, github.com/Dydex/zenith): as read on 2026-12-01, Zenith asks what a curator should be paid; Mandate decides what a curator is allowed to do before liquidity moves, and prices each decision against its own do-nothing range. Its public write-up shaped design lessons used here. CuratedLP (ETHGlobal): a v4 hook vault with a rate-limited, fee-bounded curator and per-rebalance performance logs, as noted in our pre-build research (not re-verified); Mandate adds signed intents and a counterfactual-priced receipt per decision. No code was copied from either; libraries and derived code are credited in the README.
+CuratedLP (ETHGlobal): a v4 hook vault with a rate-limited, fee-bounded curator and per-rebalance performance logs, as noted in our pre-build research (not re-verified); Mandate adds signed intents and a counterfactual-priced receipt per decision. No code was copied from it; libraries and derived code are credited in the README.
 
 **Deployment** (if asked; Unichain Sepolia, chain 1301)
 

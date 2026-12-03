@@ -4,7 +4,7 @@ Draft for the operator to send if the form still accepts it. Not sent. Project: 
 
 ---
 
-This update is late. The build started on December 1, after I rechecked Zenith (UHI11) and narrowed my angle: limits that stop a curator's move before it happens, signed intents, and a receipt per decision against doing nothing.
+This update is late. The build started on December 1, with a narrow angle: limits that stop a curator's move before it happens, signed intents, and a receipt per decision against doing nothing.
 
 As of December 3:
 

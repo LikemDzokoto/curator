@@ -19,7 +19,6 @@ contract ReadmeTest is Test {
         _has(r, "## Parameters", id);
         _has(r, "docs/threat-model.md", id);
         _has(r, "docs/test-counts.md", id);
-        _has(r, "Zenith", id);
         _has(r, "CuratedLP", id);
         _has(r, "git -c core.longpaths=true clone --recurse-submodules", id);
         id = "AC-9.2";
@@ -30,9 +29,10 @@ contract ReadmeTest is Test {
     }
 
     function test_AC121_AC122_thePageSpecificationCoversSixPagesAndSaysTheyAreNotBuilt() public view {
-        string memory r = vm.readFile("./README.md");
+        string memory r = vm.readFile("./docs/pages.md");
         string memory id = "AC-12.1";
-        _has(r, "## Pages to build", id);
+        _has(vm.readFile("./README.md"), "docs/pages.md", id);
+        _has(r, "# Pages to build", id);
         _has(r, "### 1. Pool Overview", id);
         _has(r, "### 2. Mandate, with the curator console", id);
         _has(r, "### 3. Decision Receipts", id);

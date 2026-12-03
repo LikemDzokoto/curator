@@ -54,7 +54,7 @@ When you give your liquidity to a curator, you pay for moves you cannot judge, a
 
 ### 2. What the hook does (0:20-0:50)
 
-**On screen:** `README.md`, "How it works": the actors table and diagram, then "Hook permissions".
+**On screen:** `README.md`, "The mechanism": the diagram and actors table, then "Hook permissions".
 
 **Say:**
 "The track asks us to pair automation with accountability.
@@ -137,8 +137,7 @@ The values are tiny and come from my own demo swaps. They say nothing about any 
 **On screen:** `README.md`, "Prior art and credits".
 
 **Say:**
-"Credit where it is due. Zenith, also in this cohort, asks what a curator should be paid. Mandate decides what a curator is allowed to do before liquidity moves, and prices each decision.
-From my research notes, CuratedLP already had a rate-limited curator with performance logs. I add signed intents and a receipt priced against doing nothing."
+"Credit where it is due. From my research notes, CuratedLP already had a rate-limited curator with performance logs. I add signed intents and a receipt priced against doing nothing."
 
 (CuratedLP is described from pre-build research that was not re-verified, as the README says.)
 
