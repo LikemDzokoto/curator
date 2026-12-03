@@ -75,6 +75,12 @@ contract DeployTest is Test {
         assertEq(MandateHook(d.hook).initializer(), INITIALIZER);
     }
 
+    /// ADR-0011: the fee budget can be manufactured by fee recycling, so the deployment ships with curator pay off.
+    function test_deploy_ADR0011_curatorPayIsDisabled() public {
+        Deploy.Deployment memory d = _run(true);
+        assertEq(MandateHook(d.hook).mandate().perfFeeBps, 0, "ADR-0011: the deployed mandate pays no performance fee");
+    }
+
     function test_deploy_poolIsBoundAndNearTheOracleTick_usdcFirst() public {
         _checkPool(_run(true));
     }

@@ -172,7 +172,8 @@ contract Deploy is Script {
             oracle: oracle,
             oracleInverted: oracleInverted,
             oracleMaxAge: 25 hours,
-            perfFeeBps: 1000,
+            // Curator pay is disabled: the fee budget can be bypassed by recycling fees (ADR 0011).
+            perfFeeBps: 0,
             receiptWindow: 1 hours
         });
     }

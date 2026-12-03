@@ -97,7 +97,7 @@ Vault shares minted to the curator when a settlement lifts cumulative receipts a
 _Avoid_: Accrued fee, claim, commission
 
 **Fee budget**:
-The cap on curator pay: in total never more than `perfFeeBps` of all the fees the vault's slots ever collected.
+The cap on curator pay: in total never more than `perfFeeBps` of all the fees the vault's slots ever collected, including fees since withdrawn. It does not protect depositors from fee recycling, so the deployment sets `perfFeeBps` to 0 (ADR 0011).
 _Avoid_: Allowance, accrued balance
 
 **Passive fallback**:
