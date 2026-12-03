@@ -146,26 +146,6 @@ body.clean #hud { display: none; }
   </div>
 </section>
 
-<!-- 3 · Problem: one push -->
-<section class="slide">
-  <div class="card">
-    <div class="eyebrow">Problem</div>
-    <h1>One pushed price <em>is enough.</em></h1>
-    <p class="sub">Push the pool price, let the rebalance run at the bad price, swap back. All in one block.</p>
-    <div style="display:flex;gap:90px;align-items:flex-end">
-      <div class="bars">
-        <div class="bar" style="height:300px;background:#3a3a3a"><span>2000</span><b>Deposited</b></div>
-        <div class="bar" style="height:299.19px;background:var(--bad)"><span>1,994.59</span><b>After one pushed move</b></div>
-      </div>
-      <div style="padding-bottom:30px;max-width:560px">
-        <p style="font-size:24px;color:var(--fg2);line-height:1.45">In our attack test, with the guard switched off, a same-block price push took <span class="mono no">5.4067</span> of <span class="mono">2000</span> from depositors in one rebalance.</p>
-        <p style="margin-top:14px;font-size:17px;color:var(--fg4)" class="mono">Foundry, real hook and pool, test tokens and a mock oracle · attack A-1</p>
-        <div data-step="1" style="margin-top:34px"><span class="stamp">Same block</span></div>
-      </div>
-    </div>
-  </div>
-</section>
-
 <!-- 4 · Solution -->
 <section class="slide">
   <div class="card">
@@ -176,7 +156,7 @@ body.clean #hud { display: none; }
       <div class="box" data-step="2"><div class="k">After the move</div><h3 style="margin-top:12px">Priced</h3><p>Every move opens a Decision Receipt. One hour later anyone settles it: the move against the position it replaced.</p></div>
       <div class="box" data-step="3"><div class="k">At any time</div><h3 style="margin-top:12px">Exit</h3><p>Withdraw never reads the curator, the oracle or a receipt. Nothing can block it.</p></div>
     </div>
-    <div data-step="4" style="margin-top:44px"><span class="stamp pink">Outside the mandate? Reverts.</span></div>
+    <div style="margin-top:44px"><span class="stamp pink">Outside the mandate? Reverts.</span></div>
   </div>
 </section>
 
@@ -195,92 +175,33 @@ body.clean #hud { display: none; }
   </div>
 </section>
 
-<!-- 5 · How one rebalance works -->
-<section class="slide">
-  <div class="card">
-    <div class="eyebrow">How it works · one rebalance</div>
-    <h1>The curator can only <em>ask</em>. The pool decides.</h1>
-    <div class="flow">
-      <div class="node" data-step="1"><div class="n">01</div><h4>Curator signs</h4><p>An EIP-712 intent: from slot, to slot, ticks, share, nonce, deadline.</p></div>
-      <div class="arrow" data-step="1">→</div>
-      <div class="node" data-step="2"><div class="n">02</div><h4>Anyone sends</h4><p><span class="mono">executeRebalance</span>. The executor needs no permission.</p></div>
-      <div class="arrow" data-step="2">→</div>
-      <div class="node gate" data-step="3"><div class="n">03</div><h4>The hook checks</h4><p>Signature, nonce, every bound, the epoch budget, the price guard.</p></div>
-      <div class="arrow" data-step="4">→</div>
-      <div class="node" data-step="4"><div class="n">04</div><h4>Liquidity moves</h4><p>A Decision Receipt opens with a snapshot of both positions.</p></div>
-      <div class="arrow" data-step="5">→</div>
-      <div class="node" data-step="5"><div class="n">05</div><h4>Anyone settles</h4><p>After one hour: what the move made against doing nothing.</p></div>
-    </div>
-    <div class="refuse" data-step="6"><span class="pill bad">refused</span> Any check fails: the whole transaction reverts. No liquidity moves, the nonce is not used.</div>
-  </div>
-</section>
-
-<!-- 6 · The fence -->
-<section class="slide">
-  <div class="card">
-    <div class="eyebrow">The mandate · fixed at deployment</div>
-    <h1>A fence the curator <em>cannot move.</em></h1>
-    <div class="grid" style="grid-template-columns:repeat(4,1fr);margin-top:46px">
-      <div class="box rise"><div class="k">Floor</div><div class="mono" style="font-size:42px;margin-top:10px">20%</div><p>full range, never touched</p></div>
-      <div class="box rise" style="animation-delay:.05s"><div class="k">Max shift</div><div class="mono" style="font-size:42px;margin-top:10px">1,200</div><p>ticks per move</p></div>
-      <div class="box rise" style="animation-delay:.1s"><div class="k">Width</div><div class="mono" style="font-size:42px;margin-top:10px">600–12k</div><p>ticks</p></div>
-      <div class="box rise" style="animation-delay:.15s"><div class="k">Move budget</div><div class="mono" style="font-size:42px;margin-top:10px">50%</div><p>of value per day</p></div>
-      <div class="box rise" style="animation-delay:.2s"><div class="k">Moves</div><div class="mono" style="font-size:42px;margin-top:10px">4 / day</div><p>at least 1 hour apart</p></div>
-      <div class="box accent rise" style="animation-delay:.25s"><div class="k">Price band</div><div class="mono" style="font-size:42px;margin-top:10px">150</div><p>ticks from Chainlink</p></div>
-      <div class="box rise" style="animation-delay:.3s"><div class="k">Receipt window</div><div class="mono" style="font-size:42px;margin-top:10px">1 hour</div><p>then anyone settles</p></div>
-      <div class="box rise" style="animation-delay:.35s"><div class="k">Curator pay</div><div class="mono" style="font-size:42px;margin-top:10px">0</div><p>disabled on this deployment</p></div>
-    </div>
-  </div>
-</section>
-
 <!-- code slides (generated from the source files) -->
 <section class="slide codeslide">
   <div class="card">
-    <div class="eyebrow">Code 1 of 7 · the hook <span style="color:var(--fg4)">· src/MandateHook.sol</span></div>
+    <div class="eyebrow">Code 1 of 4 · the hook <span style="color:var(--fg4)">· src/MandateHook.sol</span></div>
     <h1 style="font-size:46px;margin-top:12px">Four callbacks. <em>That's the whole hook.</em></h1>
     <div class="codeview"><div class="ln"><span class="no">838</span><span class="tx sol">function getHookPermissions() public pure override returns (Hooks.Permissions memory permissions) {</span></div><div class="ln" data-hl="1"><span class="no">839</span><span class="tx sol">    permissions.beforeInitialize = true;</span></div><div class="ln" data-hl="1"><span class="no">840</span><span class="tx sol">    permissions.beforeAddLiquidity = true;</span></div><div class="ln" data-hl="1"><span class="no">841</span><span class="tx sol">    permissions.beforeSwap = true;</span></div><div class="ln" data-hl="1"><span class="no">842</span><span class="tx sol">    permissions.beforeDonate = true;</span></div><div class="ln"><span class="no">843</span><span class="tx sol">}</span></div></div>
   </div>
 </section>
 <section class="slide codeslide">
   <div class="card">
-    <div class="eyebrow">Code 2 of 7 · before every swap <span style="color:var(--fg4)">· src/MandateHook.sol</span></div>
+    <div class="eyebrow">Code 2 of 4 · before every swap <span style="color:var(--fg4)">· src/MandateHook.sol</span></div>
     <h1 style="font-size:46px;margin-top:12px">Save the price <em>at the start of the block.</em></h1>
     <div class="codeview"><div class="ln"><span class="no">594</span><span class="tx sol">/// @dev Record the block-open tick, then step aside: zero delta, no fee override, so the pool stays routable.</span></div><div class="ln"><span class="no">595</span><span class="tx sol">function _beforeSwap(address, PoolKey calldata, SwapParams calldata, bytes calldata)</span></div><div class="ln"><span class="no">596</span><span class="tx sol">    internal</span></div><div class="ln"><span class="no">597</span><span class="tx sol">    override</span></div><div class="ln"><span class="no">598</span><span class="tx sol">    returns (bytes4, BeforeSwapDelta, uint24)</span></div><div class="ln"><span class="no">599</span><span class="tx sol">{</span></div><div class="ln" data-hl="1"><span class="no">600</span><span class="tx sol">    _recordOpen();</span></div><div class="ln"><span class="no">601</span><span class="tx sol">    return (this.beforeSwap.selector, BeforeSwapDeltaLibrary.ZERO_DELTA, 0);</span></div><div class="ln"><span class="no">602</span><span class="tx sol">}</span></div><div class="ln gap"><span class="no"></span><span class="tx">⋮</span></div><div class="ln"><span class="no">608</span><span class="tx sol">function _recordOpen() internal {</span></div><div class="ln" data-hl="1"><span class="no">609</span><span class="tx sol">    if (block.number == openBlock) return;</span></div><div class="ln" data-hl="1"><span class="no">610</span><span class="tx sol">    (, int24 tick,,) = StateLibrary.getSlot0(poolManager, _poolId);</span></div><div class="ln" data-hl="1"><span class="no">611</span><span class="tx sol">    openTick = tick;</span></div><div class="ln"><span class="no">612</span><span class="tx sol">    // Block numbers fit in uint64 for the life of any chain.</span></div><div class="ln"><span class="no">613</span><span class="tx sol">    // forge-lint: disable-next-line(unsafe-typecast)</span></div><div class="ln"><span class="no">614</span><span class="tx sol">    openBlock = uint64(block.number);</span></div><div class="ln"><span class="no">615</span><span class="tx sol">}</span></div></div>
   </div>
 </section>
 <section class="slide codeslide">
   <div class="card">
-    <div class="eyebrow">Code 3 of 7 · donations and liquidity <span style="color:var(--fg4)">· src/MandateHook.sol</span></div>
-    <h1 style="font-size:46px;margin-top:12px">No donations. <em>No outside liquidity.</em></h1>
-    <div class="codeview"><div class="ln"><span class="no">584</span><span class="tx sol">/// @dev Donations are refused: they inflate fee growth and would fake Decision Receipts.</span></div><div class="ln"><span class="no">585</span><span class="tx sol">function _beforeDonate(address, PoolKey calldata, uint256, uint256, bytes calldata)</span></div><div class="ln"><span class="no">586</span><span class="tx sol">    internal</span></div><div class="ln"><span class="no">587</span><span class="tx sol">    pure</span></div><div class="ln"><span class="no">588</span><span class="tx sol">    override</span></div><div class="ln"><span class="no">589</span><span class="tx sol">    returns (bytes4)</span></div><div class="ln"><span class="no">590</span><span class="tx sol">{</span></div><div class="ln" data-hl="1"><span class="no">591</span><span class="tx sol">    revert DonationsDisabled();</span></div><div class="ln"><span class="no">592</span><span class="tx sol">}</span></div><div class="ln gap"><span class="no"></span><span class="tx">⋮</span></div><div class="ln"><span class="no">573</span><span class="tx sol">/// @dev Only the vault adds liquidity, and the vault&#x27;s own calls skip this hook (Hooks.noSelfCall).</span></div><div class="ln"><span class="no">574</span><span class="tx sol">function _beforeAddLiquidity(address, PoolKey calldata, ModifyLiquidityParams calldata, bytes calldata)</span></div><div class="ln"><span class="no">575</span><span class="tx sol">    internal</span></div><div class="ln"><span class="no">576</span><span class="tx sol">    pure</span></div><div class="ln"><span class="no">577</span><span class="tx sol">    virtual</span></div><div class="ln"><span class="no">578</span><span class="tx sol">    override</span></div><div class="ln"><span class="no">579</span><span class="tx sol">    returns (bytes4)</span></div><div class="ln"><span class="no">580</span><span class="tx sol">{</span></div><div class="ln" data-hl="1"><span class="no">581</span><span class="tx sol">    revert OnlyVault();</span></div><div class="ln"><span class="no">582</span><span class="tx sol">}</span></div></div>
-  </div>
-</section>
-<section class="slide codeslide">
-  <div class="card">
-    <div class="eyebrow">Code 4 of 7 · the rebalance <span style="color:var(--fg4)">· src/MandateHook.sol</span></div>
+    <div class="eyebrow">Code 3 of 4 · the rebalance <span style="color:var(--fg4)">· src/MandateHook.sol</span></div>
     <h1 style="font-size:46px;margin-top:12px">Anyone can send it. <em>Only the curator can sign it.</em></h1>
     <div class="codeview"><div class="ln"><span class="no">392</span><span class="tx sol">function executeRebalance(Rebalance calldata r, bytes calldata sig)</span></div><div class="ln"><span class="no">393</span><span class="tx sol">    external</span></div><div class="ln"><span class="no">394</span><span class="tx sol">    nonReentrant</span></div><div class="ln"><span class="no">395</span><span class="tx sol">    returns (uint256 receiptId)</span></div><div class="ln"><span class="no">396</span><span class="tx sol">{</span></div><div class="ln"><span class="no">397</span><span class="tx sol">    if (!bound) revert PoolNotBound();</span></div><div class="ln" data-hl="1"><span class="no">398</span><span class="tx sol">    _recordOpen();</span></div><div class="ln" data-hl="1"><span class="no">399</span><span class="tx sol">    _verifyIntent(r, sig);</span></div><div class="ln" data-hl="1"><span class="no">400</span><span class="tx sol">    _checkBounds(r);</span></div><div class="ln"><span class="no">401</span><span class="tx sol">    uint256 movedBps;</span></div><div class="ln" data-hl="1"><span class="no">402</span><span class="tx sol">    (receiptId, movedBps) = _executeMove(r);</span></div><div class="ln"><span class="no">403</span><span class="tx sol">    _afterRebalance(movedBps);</span></div><div class="ln"><span class="no">404</span><span class="tx sol">    emit RebalanceExecuted(r.nonce, msg.sender, r.fromSlot, r.toSlot, r.tickLower, r.tickUpper, movedBps, receiptId);</span></div><div class="ln"><span class="no">405</span><span class="tx sol">}</span></div></div>
   </div>
 </section>
 <section class="slide codeslide">
   <div class="card">
-    <div class="eyebrow">Code 5 of 7 · the price guard <span style="color:var(--fg4)">· src/libraries/PriceGuard.sol</span></div>
-    <h1 style="font-size:46px;margin-top:12px">Two price checks. <em>A push can't pass.</em></h1>
-    <div class="codeview"><div class="ln"><span class="no">113</span><span class="tx sol">/// @notice Spot against the block-open tick: no push inside the block. Inclusive band.</span></div><div class="ln"><span class="no">114</span><span class="tx sol">function checkSpot(int24 spotTick, int24 openTick, uint24 band) internal pure {</span></div><div class="ln" data-hl="1"><span class="no">115</span><span class="tx sol">    _within(spotTick, openTick, band);</span></div><div class="ln"><span class="no">116</span><span class="tx sol">}</span></div><div class="ln"><span class="no">117</span><span class="tx sol"> </span></div><div class="ln"><span class="no">118</span><span class="tx sol">/// @notice Block-open tick against the oracle tick: no push held across blocks. Inclusive band.</span></div><div class="ln"><span class="no">119</span><span class="tx sol">function checkOpen(int24 openTick, int24 oracleTick_, uint24 band) internal pure {</span></div><div class="ln" data-hl="1"><span class="no">120</span><span class="tx sol">    _within(openTick, oracleTick_, band);</span></div><div class="ln"><span class="no">121</span><span class="tx sol">}</span></div></div>
-  </div>
-</section>
-<section class="slide codeslide">
-  <div class="card">
-    <div class="eyebrow">Code 6 of 7 · the receipt <span style="color:var(--fg4)">· src/libraries/ReceiptOps.sol</span></div>
+    <div class="eyebrow">Code 4 of 4 · the receipt <span style="color:var(--fg4)">· src/libraries/ReceiptOps.sol</span></div>
     <h1 style="font-size:46px;margin-top:12px">Receipt = <em>the move minus doing nothing.</em></h1>
     <div class="codeview"><div class="ln"><span class="no">77</span><span class="tx sol">/// @dev Both legs at the block-open price, and their difference. Reads the pool; writes nothing.</span></div><div class="ln"><span class="no">78</span><span class="tx sol">function _evaluate(IPoolManager pm, PoolId pid, Receipt memory r, int24 openTick)</span></div><div class="ln"><span class="no">79</span><span class="tx sol">    private</span></div><div class="ln"><span class="no">80</span><span class="tx sol">    view</span></div><div class="ln"><span class="no">81</span><span class="tx sol">    returns (Result memory res)</span></div><div class="ln"><span class="no">82</span><span class="tx sol">{</span></div><div class="ln"><span class="no">83</span><span class="tx sol">    uint160 sqrtP = TickMath.getSqrtPriceAtTick(openTick);</span></div><div class="ln"><span class="no">84</span><span class="tx sol">    (uint256 c0, uint256 c1, bool oldUntrusted) = _counterfactual(pm, pid, r, sqrtP);</span></div><div class="ln"><span class="no">85</span><span class="tx sol">    (uint256 a0, uint256 a1, bool newUntrusted) = _actual(pm, pid, r, sqrtP);</span></div><div class="ln"><span class="no">86</span><span class="tx sol">    res.dustLimited = oldUntrusted || newUntrusted;</span></div><div class="ln" data-hl="1"><span class="no">87</span><span class="tx sol">    res.cf = _value(c0, c1, sqrtP, true);</span></div><div class="ln" data-hl="1"><span class="no">88</span><span class="tx sol">    res.act = _value(a0, a1, sqrtP, false);</span></div><div class="ln" data-hl="1"><span class="no">89</span><span class="tx sol">    res.value = _signed(res.act) - _signed(res.cf);</span></div><div class="ln"><span class="no">90</span><span class="tx sol">}</span></div></div>
-  </div>
-</section>
-<section class="slide codeslide">
-  <div class="card">
-    <div class="eyebrow">Code 7 of 7 · withdraw <span style="color:var(--fg4)">· src/MandateHook.sol</span></div>
-    <h1 style="font-size:46px;margin-top:12px">Withdraw: <em>nothing in the way.</em></h1>
-    <div class="codeview"><div class="ln"><span class="no">751</span><span class="tx sol">function withdraw(uint256 shares, uint256 minAmount0, uint256 minAmount1, address to)</span></div><div class="ln"><span class="no">752</span><span class="tx sol">    external</span></div><div class="ln"><span class="no">753</span><span class="tx sol">    nonReentrant</span></div><div class="ln"><span class="no">754</span><span class="tx sol">    returns (uint256 out0, uint256 out1)</span></div><div class="ln"><span class="no">755</span><span class="tx sol">{</span></div><div class="ln" data-hl="1"><span class="no">756</span><span class="tx sol">    if (!bound) revert PoolNotBound();</span></div><div class="ln" data-hl="1"><span class="no">757</span><span class="tx sol">    bytes memory args = abi.encode(msg.sender, to, shares, minAmount0, minAmount1);</span></div><div class="ln" data-hl="1"><span class="no">758</span><span class="tx sol">    return abi.decode(poolManager.unlock(abi.encode(uint8(Action.Withdraw), args)), (uint256, uint256));</span></div><div class="ln"><span class="no">759</span><span class="tx sol">}</span></div></div>
   </div>
 </section>
 
@@ -301,13 +222,13 @@ body.clean #hud { display: none; }
     <p class="sub mono" style="font-size:17px;color:var(--fg4)">412 forge tests passing · real hook, pool and swaps in Foundry · test tokens and a mock oracle</p>
     <table style="margin-top:24px;font-size:20px">
       <tr><th style="width:62%">Attack</th><th>Result</th></tr>
-      <tr data-hl="1"><td>Same-block price push before a rebalance</td><td><span class="pill good">Refused</span></td></tr>
-      <tr data-hl="1"><td>Push held into the next block</td><td><span class="pill good">Refused</span></td></tr>
-      <tr data-hl="2"><td>Push right before settlement, to fake a good receipt</td><td><span class="pill good">Refused</span></td></tr>
-      <tr data-hl="3"><td>Donation to inflate a receipt</td><td><span class="pill good">Refused</span></td></tr>
-      <tr data-hl="4"><td>Deposit sandwich</td><td><span class="pill good">No gain</span></td></tr>
-      <tr data-hl="5"><td>Silent curator</td><td><span class="pill good">Anyone falls back</span></td></tr>
-      <tr data-hl="6"><td>Churn inside the bounds</td><td><span class="pill bad">Not stopped</span></td></tr>
+      <tr><td>Same-block price push before a rebalance</td><td><span class="pill good">Refused</span></td></tr>
+      <tr><td>Push held into the next block</td><td><span class="pill good">Refused</span></td></tr>
+      <tr><td>Push right before settlement, to fake a good receipt</td><td><span class="pill good">Refused</span></td></tr>
+      <tr><td>Donation to inflate a receipt</td><td><span class="pill good">Refused</span></td></tr>
+      <tr><td>Deposit sandwich</td><td><span class="pill good">No gain</span></td></tr>
+      <tr><td>Silent curator</td><td><span class="pill good">Anyone falls back</span></td></tr>
+      <tr><td>Churn inside the bounds</td><td><span class="pill bad">Not stopped</span></td></tr>
     </table>
   </div>
 </section>
@@ -319,25 +240,11 @@ body.clean #hud { display: none; }
     <h1>88,759 real swaps. <em>14 days.</em></h1>
     <p class="sub">Mainnet USDC/WETH, USD 10,000 per strategy. The swaps are real; the curator policy is synthetic.</p>
     <div class="grid" style="grid-template-columns:1fr 1fr 1fr;margin-top:46px">
-      <div class="box accent" data-step="1"><div class="k">Worst day, with the mandate</div><div class="mono" style="font-size:60px;margin-top:12px">−12.73</div><p>vs <span class="mono no">−25.17</span> for the same curator with no bounds</p></div>
-      <div class="box" data-step="2"><div class="k">End value</div><div class="mono" style="font-size:60px;margin-top:12px">9,624</div><p>with the mandate, vs <span class="mono">9,552</span> without</p></div>
-      <div class="box" data-step="3"><div class="k">Refused</div><div class="mono" style="font-size:60px;margin-top:12px">3</div><p>moves stopped by the mandate</p></div>
+      <div class="box accent"><div class="k">Worst day, with the mandate</div><div class="mono" style="font-size:60px;margin-top:12px">−12.73</div><p>vs <span class="mono no">−25.17</span> for the same curator with no bounds</p></div>
+      <div class="box"><div class="k">End value</div><div class="mono" style="font-size:60px;margin-top:12px">9,624</div><p>with the mandate, vs <span class="mono">9,552</span> without</p></div>
+      <div class="box"><div class="k">Refused</div><div class="mono" style="font-size:60px;margin-top:12px">3</div><p>moves stopped by the mandate</p></div>
     </div>
-    <p data-step="4" style="margin-top:30px;font-size:21px;color:var(--fg3)"><span class="warn">Honest:</span> a passive tight range still finished higher (9,781). The vault never swaps, so capital sat idle after moves.</p>
-  </div>
-</section>
-
-<!-- 11 · Limits -->
-<section class="slide">
-  <div class="card">
-    <div class="eyebrow">What it doesn't do yet</div>
-    <h1>The <em>honest</em> limits.</h1>
-    <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:46px">
-      <div class="box" data-step="1"><h3>Churn inside the fence</h3><p>Many small moves inside the bounds still cost depositors about 3 bps, and receipts under-report it.</p></div>
-      <div class="box" data-step="2"><h3>Too few decisions to judge skill</h3><p>Three receipts in the replay. Ten are needed before a track record means anything.</p></div>
-      <div class="box" data-step="3"><h3>Curator pay is off</h3><p>The pay cap could be bypassed in review, so this deployment pays the curator nothing.</p></div>
-      <div class="box" data-step="4"><h3>Testnet, no audit</h3><p>Deployed and verified on Unichain Sepolia. Not audited, not for real funds.</p></div>
-    </div>
+    <p style="margin-top:30px;font-size:21px;color:var(--fg3)"><span class="warn">Honest:</span> a passive tight range still finished higher (9,781). The vault never swaps, so capital sat idle after moves.</p>
   </div>
 </section>
 
