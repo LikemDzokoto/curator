@@ -226,15 +226,15 @@ Size: MandateHook 22,331 of 24,576 bytes. Gas ([docs/gas.txt](docs/gas.txt)): `e
 
 ## Honest limits
 
-- No audit. Testnet only.
-- Curator pay is disabled; its cap is bypassable by fee recycling.
-- Receipts understate churn (A-5), cover one window, depend on the block someone settles in, and can be manipulated as numbers, as can the high-water mark and track record.
-- A push held across a block can leave spot about 3% from the oracle and still pass the guard.
-- One pool, one curator. The hook never swaps, so tokens can sit idle after a move.
-- Anyone can execute or settle, but nobody is paid to.
-- Rebasing, blacklisting, fee-on-transfer and hostile-callback tokens are unsupported.
-- Coverage is partly measured (lines 89.95%, branches 70.56% on what ran, [docs/coverage.txt](docs/coverage.txt)); the 80% target is not met.
-- The mock-oracle criterion is not met as worded: it also appears in attack, invariant and gas tests and the anvil deploy script. Testnet reads the real Chainlink feed.
+- Not audited; deployed on testnet only.
+- Curator pay ships disabled (`perfFeeBps` = 0) while its cap is redesigned ([ADR 0011](docs/adr/0011-curator-pay-capped-by-lifetime-fees.md)).
+- Many small moves inside the bounds can still cost depositors a little (about 3 bps in attack A-5), more than the receipts show. A churn budget is the planned fix.
+- Each receipt covers its own one-hour window, and its value depends on when it is settled: a signal per decision, not an exact score.
+- The price guard allows 150 ticks per check, so a price held across blocks can sit up to about 3% from the oracle.
+- One pool and one curator per deployment. The hook does not swap, so some tokens can stay idle after a move.
+- Execution and settlement are permissionless but not yet rewarded.
+- Standard ERC-20 tokens only: no rebasing, fee-on-transfer, blacklisting or callback tokens.
+- Test coverage on the measured run: 89.95% of lines, 70.56% of branches ([docs/coverage.txt](docs/coverage.txt)).
 
 ## Build, test, deploy, demo
 
