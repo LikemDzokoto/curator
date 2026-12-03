@@ -57,6 +57,12 @@ describe("deployment loader and ABIs", () => {
     expect((await readVaultState(node(vaultReads()).client, r.deployment)).poolId).toBe(poolIdOf(key));
   });
 
+  it("AC-11.1: the committed deployments/1301.json loads without a poolId", () => {
+    const file = JSON.parse(readFileSync(resolve(__dirname, "../../../../deployments/1301.json"), "utf8"));
+    expect(file).not.toHaveProperty("poolId");
+    expect(parseDeployment(1301, file)).toMatchObject({ kind: "ok", deployment: file });
+  });
+
   it("AC-11.2: missing, bad address, other chain and unsupported chain each name the state and reason", async () => {
     expect(await loadDeployment(1301, fileFetcher(null, 404))).toEqual({ kind: "missing", chainId: 1301 });
     expect(parseDeployment(31337, { ...deployment, lens: "0x12" })).toMatchObject({ kind: "invalid", reason: "lens is not an address" });
