@@ -1049,6 +1049,19 @@ export const mandateHookAbi = [
   },
   {
     "type": "function",
+    "name": "cumulativeReceipts",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "int256",
+        "internalType": "int256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "curatorNonce",
     "inputs": [],
     "outputs": [
@@ -1333,6 +1346,29 @@ export const mandateHookAbi = [
   },
   {
     "type": "function",
+    "name": "feeBudget",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "fees0",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "fees1",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "paidFee",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "getHookPermissions",
     "inputs": [],
     "outputs": [
@@ -1468,6 +1504,19 @@ export const mandateHookAbi = [
         "name": "",
         "type": "bytes32",
         "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "highWater",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "int256",
+        "internalType": "int256"
       }
     ],
     "stateMutability": "view"
@@ -1788,9 +1837,157 @@ export const mandateHookAbi = [
   },
   {
     "type": "function",
+    "name": "receiptCount",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "receipts",
+    "inputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple",
+        "internalType": "struct Receipt",
+        "components": [
+          {
+            "name": "openedAt",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "settleAfter",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "oldLower",
+            "type": "int24",
+            "internalType": "int24"
+          },
+          {
+            "name": "oldUpper",
+            "type": "int24",
+            "internalType": "int24"
+          },
+          {
+            "name": "newLower",
+            "type": "int24",
+            "internalType": "int24"
+          },
+          {
+            "name": "newUpper",
+            "type": "int24",
+            "internalType": "int24"
+          },
+          {
+            "name": "settled",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "dustLimited",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "lOld",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "lNew",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "idleOld0",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "idleOld1",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "left0",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "left1",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "fgOld0",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "fgOld1",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "fgNew0",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "fgNew1",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "value",
+            "type": "int256",
+            "internalType": "int256"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "redeployPassive",
     "inputs": [],
     "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "settleReceipt",
+    "inputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "int256",
+        "internalType": "int256"
+      }
+    ],
     "stateMutability": "nonpayable"
   },
   {
@@ -2000,6 +2197,25 @@ export const mandateHookAbi = [
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "CuratorPaid",
+    "inputs": [
+      {
+        "name": "shares",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "highWater",
+        "type": "int256",
+        "indexed": false,
+        "internalType": "int256"
       }
     ],
     "anonymous": false
@@ -2317,6 +2533,56 @@ export const mandateHookAbi = [
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "ReceiptOpened",
+    "inputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "settleAfter",
+        "type": "uint64",
+        "indexed": false,
+        "internalType": "uint64"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "ReceiptSettled",
+    "inputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "actual",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "counterfactual",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "value",
+        "type": "int256",
+        "indexed": false,
+        "internalType": "int256"
       }
     ],
     "anonymous": false
@@ -2703,6 +2969,16 @@ export const mandateHookAbi = [
   },
   {
     "type": "error",
+    "name": "ReceiptAlreadySettled",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ReceiptNotReady",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "ReentrancyGuardReentrantCall",
     "inputs": []
   },
@@ -2890,6 +3166,17 @@ export const mandateHookAbi = [
   },
   {
     "type": "error",
+    "name": "UnknownReceipt",
+    "inputs": [
+      {
+        "name": "id",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "WidthNotMultipleOfTickSpacing",
     "inputs": []
   },
@@ -2957,6 +3244,11 @@ export const mandateHookAbi = [
   {
     "type": "error",
     "name": "ZeroRebalancesPerEpoch",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ZeroReceiptWindow",
     "inputs": []
   },
   {
