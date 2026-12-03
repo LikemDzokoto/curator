@@ -1,5 +1,9 @@
 # Mandate
 
+![Walkthrough: deposit, a refused curator move, a passing move signed and executed, a replayed intent refused, a receipt settled, a withdrawal, the 14-day replay](docs/media/demo.gif)
+
+*The app driving the deployed contracts on a local fork of Unichain Sepolia (anvil), so every transaction is real contract execution but nothing was broadcast. The price was first swapped back inside the guard's band on the fork. [MP4 version](docs/media/demo.mp4).*
+
 ![Mandate: moves outside the mandate are refused, moves that pass are priced, withdrawal stays open](docs/images/hero.svg)
 
 ![forge tests: 412 passed](https://img.shields.io/badge/forge_tests-412_passed-2ea44f) ![Solidity 0.8.26](https://img.shields.io/badge/solidity-0.8.26-363636) ![Unichain Sepolia](https://img.shields.io/badge/Unichain_Sepolia-deployed-ff007a)
@@ -11,10 +15,6 @@
 UHI11 Hookathon, track *Active Management & Curated Liquidity*. Solo build by Likem Dzokoto, Project ID **HK-UHI11-1322**.
 
 **Live:** [mandate-eta.vercel.app](https://mandate-eta.vercel.app) (landing page and app) · **Hook:** [`0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0`](https://sepolia.uniscan.xyz/address/0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0) (Unichain Sepolia) · **Addresses:** [docs/testnet.md](docs/testnet.md) · **Demo video:** *link added at submission*
-
-![Walkthrough: deposit, a refused curator move, a passing move signed and executed, a replayed intent refused, a receipt settled, a withdrawal, the 14-day replay](docs/media/demo.gif)
-
-*The app driving the deployed contracts on a local fork of Unichain Sepolia (anvil), so every transaction is real contract execution but nothing was broadcast. The price was first swapped back inside the guard's band on the fork. [MP4 version](docs/media/demo.mp4).*
 
 ## Check it yourself (no wallet, no keys)
 
