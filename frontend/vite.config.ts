@@ -8,6 +8,7 @@ import { defineConfig, type Plugin } from "vite";
 
 const deploymentsDir = resolve(fileURLToPath(new URL(".", import.meta.url)), "../deployments");
 const fileName = /^\d+\.json$/; // 31337.json, 1301.json; never 31337.example.json
+const replayFile = resolve(deploymentsDir, "../evidence/results.json");
 
 /**
  * Serves ../deployments/<chainId>.json at /deployments/<chainId>.json, read from disk on every request, so a deploy made
@@ -18,6 +19,15 @@ function deployments(): Plugin {
   return {
     name: "mandate-deployments",
     configureServer(server) {
+      server.middlewares.use("/evidence/results.json", (_req, res) => {
+        if (!existsSync(replayFile)) {
+          res.statusCode = 404;
+          res.end("no replay results");
+          return;
+        }
+        res.setHeader("Content-Type", "application/json");
+        res.end(readFileSync(replayFile));
+      });
       server.middlewares.use("/deployments", (req, res, next) => {
         const name = (req.url ?? "").split("?")[0].replace(/^\//, "");
         const file = resolve(deploymentsDir, name);
@@ -33,6 +43,7 @@ function deployments(): Plugin {
       });
     },
     generateBundle() {
+      if (existsSync(replayFile)) this.emitFile({ type: "asset", fileName: "evidence/results.json", source: readFileSync(replayFile) });
       if (!existsSync(deploymentsDir)) return;
       for (const name of readdirSync(deploymentsDir).filter((n) => fileName.test(n))) {
         this.emitFile({ type: "asset", fileName: `deployments/${name}`, source: readFileSync(resolve(deploymentsDir, name)) });
