@@ -12,7 +12,7 @@ As of December 3:
 - Tests: 412 passing in `forge test` on the working branch (unit, fuzz, attack and invariant), plus one fork test that is skipped without a testnet RPC URL.
 - Testnet: deployed on Unichain Sepolia and verified on Sourcify. Two receipts settled (one positive, one negative, tiny values from my own demo swaps), one open.
 - Replay: 14 days of real swaps with a synthetic curator policy. One pre-registered criterion could not be tested and one was not met.
-- Cut or not met: curator pay is disabled because its cap can be bypassed; receipts understate churn; coverage is only partly measured; the frontend pages are not built.
+- Cut or not met: curator pay is disabled because its cap can be bypassed; receipts understate churn; coverage is only partly measured.
 
 Left: record the demo video and submit.
 

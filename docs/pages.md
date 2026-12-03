@@ -1,6 +1,6 @@
 # Pages to build
 
-A specification for the operator, who wires these pages. **They are not built or deployed by this submission's agents** (unless the operator has since added them). Every hook and function named here exists in `frontend/src`. This section is the data contract; layout and styling are the operator's choice.
+The specification the pages were built from. When it was written they were not built or deployed by this submission's agents; on 2026-12-03 the operator asked for them to be built, and they now live in `frontend/src/pages/`. Every hook and function named here exists in `frontend/src`. This section is the data contract; layout and styling are the operator's choice.
 
 ## Rules for every page
 

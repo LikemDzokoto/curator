@@ -1,0 +1,11 @@
+import { rpcUrl, selectChain } from "./chains";
+
+/** The one chain this build reads: VITE_CHAIN_ID (anvil 31337 by default, Unichain Sepolia 1301 on Vercel). */
+export const chain = selectChain(import.meta.env.VITE_CHAIN_ID);
+export const rpc = rpcUrl(chain, import.meta.env.VITE_RPC_URL);
+export const chainId = chain.id;
+export const explorer = chain.blockExplorers?.default.url;
+export const REPO = "https://github.com/LikemDzokoto/mandate";
+
+export const addressUrl = (a: string) => (explorer ? `${explorer}/address/${a}` : undefined);
+export const txUrl = (h: string) => (explorer ? `${explorer}/tx/${h}` : undefined);

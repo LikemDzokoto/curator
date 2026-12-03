@@ -59,7 +59,7 @@ None. No partner integrations. (A Chainlink price feed is used as an oracle depe
 
 **Frontend / live demo URL** (if the field is optional, leave it empty)
 
-None. The pages are not built.
+https://mandate-eta.vercel.app (Unichain Sepolia; push `main` first so Vercel deploys the pages)
 
 **Tagline**
 
@@ -67,7 +67,7 @@ Curated liquidity where the pool enforces the mandate and prices every curator d
 
 **Project description**
 
-Curated liquidity pays managers for activity depositors cannot judge. Mandate is a Uniswap v4 hook that bounds what a curator can do before liquidity moves, and prices each decision afterwards. The hook is the vault: only it can add liquidity to its pool. The curator signs an EIP-712 rebalance intent and anyone can execute it. The hook refuses a move outside the mandate (range shift, width, share of value moved per day, number and spacing of moves) or at a price outside a band around both the block-open price and a Chainlink feed. Withdrawals never read the oracle, the curator or a receipt, and a silent curator can be replaced by a passive fallback that anyone triggers. Each rebalance opens a Decision Receipt: after one hour, the new position is compared with the computed do-nothing position, valued from the pool's own fee growth. Curator pay with a high-water mark exists in the code but is disabled on the deployment (performance fee 0), because review showed its cap can be bypassed. Deployed and verified on Unichain Sepolia. No frontend pages are built: judges can verify the hook with `forge test`, a scripted anvil demo and the testnet contracts. No audit.
+Curated liquidity pays managers for activity depositors cannot judge. Mandate is a Uniswap v4 hook that bounds what a curator can do before liquidity moves, and prices each decision afterwards. The hook is the vault: only it can add liquidity to its pool. The curator signs an EIP-712 rebalance intent and anyone can execute it. The hook refuses a move outside the mandate (range shift, width, share of value moved per day, number and spacing of moves) or at a price outside a band around both the block-open price and a Chainlink feed. Withdrawals never read the oracle, the curator or a receipt, and a silent curator can be replaced by a passive fallback that anyone triggers. Each rebalance opens a Decision Receipt: after one hour, the new position is compared with the computed do-nothing position, valued from the pool's own fee growth. Curator pay with a high-water mark exists in the code but is disabled on the deployment (performance fee 0), because review showed its cap can be bypassed. Deployed and verified on Unichain Sepolia. A web app reads the testnet hook live (pool, mandate and curator console, receipts, refused moves, exit, replay charts); judges can also verify the hook with `forge test`, a scripted anvil demo and the testnet contracts. No audit.
 
 **Problem**
 

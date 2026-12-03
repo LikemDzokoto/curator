@@ -1,6 +1,6 @@
 # Mandate frontend: the data layer
 
-Everything the pages need is exported from `@/data`: plain TypeScript functions over viem, and React hooks over wagmi and react-query. You do not need ABIs, addresses or revert bytes. Pages are yours (ADR 0012); the two existing pages do not use this layer yet.
+Everything the pages need is exported from `@/data`: plain TypeScript functions over viem, and React hooks over wagmi and react-query. You do not need ABIs, addresses or revert bytes. The pages in `src/pages/` are built on it (ADR 0012).
 
 ## Commands
 

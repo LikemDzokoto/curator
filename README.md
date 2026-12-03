@@ -169,7 +169,7 @@ At block 69453684 (2026-12-03): 3 receipts, 1 open; receipt 1 settled **+35307**
 
 ## Frontend
 
-`frontend/` has the full data layer (reads, deposit, withdraw, curator signing, receipts, replay, refusal decoding; [reference](frontend/README.md)). Today only the `/` page reads the chain; the other pages are **not built** yet. Specification: [docs/pages.md](docs/pages.md).
+`frontend/` is a React app over a typed data layer ([reference](frontend/README.md)). `/` is the landing page: the problem, a step-by-step rebalance you can replay at a pushed price, the deployed limits, the evidence and the commands. The six app pages read Unichain Sepolia live: **Pool** (vault value, where the liquidity sits, the price guard, deposit), **Mandate** (every stored field, and a curator console that checks a draft against the bounds and signs it), **Receipts** (every decision against doing nothing; settle), **Refused** (simulate a signed intent; the testnet record), **Exit** (withdraw, passive fallback countdown) and **Replay** (charts of the 14-day replay). Specification: [docs/pages.md](docs/pages.md).
 
 ```
 cd frontend
