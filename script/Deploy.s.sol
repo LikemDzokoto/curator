@@ -205,7 +205,9 @@ contract Deploy is Script {
         vm.serializeAddress(k, "currency1", Currency.unwrap(d.currency1));
         vm.serializeAddress(k, "aggregator", d.aggregator);
         vm.serializeBool(k, "oracleInverted", d.oracleInverted);
-        vm.serializeBytes32(k, "poolId", PoolId.unwrap(d.poolId));
+        // Written for anvil only. Public deployment files are committed and leave it out: readers derive it from
+        // the hook's poolKey().
+        if (block.chainid == 31337) vm.serializeBytes32(k, "poolId", PoolId.unwrap(d.poolId));
         vm.serializeAddress(k, "curator", d.curator);
         vm.serializeAddress(k, "initializer", d.initializer);
         string memory json = vm.serializeUint(k, "deploymentBlock", startBlock);

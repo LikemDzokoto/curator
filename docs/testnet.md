@@ -2,7 +2,7 @@
 
 Deployed 2026-12-03 about 10:27 UTC from `0xc7F74e6990121c3d4049bD17705410484C15ec7a`, which is the deployer, initializer, curator and the demo's only depositor. Addresses: `deployments/1301.json`.
 
-`deployments/1301.json` carries every field but one: `poolId` is a placeholder, because the factory's pre-commit secret scan refuses any 64-hex value. The pool id is public: it is the `keccak256` of the ABI-encoded `poolKey()` of the hook. Full transaction hashes are left out of this file for the same reason; they are all listed on the address pages below.
+`deployments/1301.json` has no `poolId` field: the pool id is derived, as the `keccak256` of the ABI-encoded `poolKey()` of the hook. Full transaction hashes are not in this file, because the factory's pre-commit secret scan refuses any 64-hex value; the transactions are listed on the address pages below.
 
 ## Contracts, all verified on Sourcify (status `match`)
 
@@ -31,7 +31,7 @@ Code view: `https://sepolia.uniscan.xyz/address/<address>`. Verification: `https
 
 | What | Address | Check |
 |---|---|---|
-| v4 PoolManager | `0x00B036B58a818B1BC34d502D3fE730Db729e62AC` | Same address as developers.uniswap.org's v4 deployments page for Unichain Sepolia; has code on chain (read over RPC) |
+| v4 PoolManager | `0x00B036B58a818B1BC34d502D3fE730Db729e62AC` | Same address as developers.uniswap.org's v4 deployments page for Unichain Sepolia; has code on chain (read over RPC); shown as a verified `PoolManager` contract (partial match, solc 0.8.26) on [Blockscout](https://unichain-sepolia.blockscout.com/address/0x00B036B58a818B1BC34d502D3fE730Db729e62AC) |
 | WETH | `0x4200000000000000000000000000000000000006` | OP-stack canonical WETH; has code |
 | Chainlink ETH/USD proxy | `0xd9c93081210dFc33326B2af4C2c11848095E6a9a` | `description()` = "ETH / USD", `decimals()` = 8, answer 153037634844 (1530.38 USD) updated 2026-12-03 10:15 UTC |
 
@@ -77,6 +77,6 @@ Dry-run each phase (without `--broadcast`) before sending it. If a phase fails w
 
 ## Redeploy and rollback
 
-The contracts are immutable: there is nothing to roll back on chain. To replace the deployment, withdraw your shares (`withdraw` is never blocked), run `forge script script/DeployTestnet.s.sol --rpc-url "$RPC_URL"` (dry run), then add `--broadcast`, verify with `--broadcast --resume --verify --verifier sourcify`, and commit the new `deployments/1301.json`. To go back, restore the previous `deployments/1301.json` from git. A redeploy overwrites the file's `poolId` with the real value; replace it with the placeholder before committing.
+The contracts are immutable: there is nothing to roll back on chain. To replace the deployment, withdraw your shares (`withdraw` is never blocked), run `forge script script/DeployTestnet.s.sol --rpc-url "$RPC_URL"` (dry run), then add `--broadcast`, verify with `--broadcast --resume --verify --verifier sourcify`, and commit the new `deployments/1301.json`. The dry run rewrites that file too, with addresses that do not exist on chain yet: do not commit it unless the broadcast followed. To go back, restore the previous `deployments/1301.json` from git.
 
 Is it up: `cast call 0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0 "bound()(bool)" --rpc-url "$RPC_URL"` returns `true`, and `"receiptCount()(uint64)"` returns the number of receipts.

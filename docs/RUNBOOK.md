@@ -71,7 +71,7 @@ The same flow in one command without a chain (time warped in the script's EVM, n
 
 Written at runtime by every run and git-ignored; `deployments/31337.example.json` is committed as the shape. Choice: the file is deterministic on a fresh anvil with account 0 (contract addresses depend only on the deployer and its nonce, the hook's salt only on the init code), but the factory's commit scan refuses any 64-hex value, which the pool id is, so the real file is not committed and the example carries a placeholder pool id. The addresses in the example are what a clean run on a fresh anvil produces (hook `0x041b...A8A0`). Any change to the hook's bytecode or the default mandate changes the hook address and pool id. `deploymentBlock` is the head block when the script started (0 on a fresh anvil); every contract lands at or after it, so it is a safe `getLogs` start. Running the script twice on one anvil writes a new set of addresses.
 
-Fields: `chainId`, `hook`, `poolManager`, `usdc`, `weth`, `currency0`, `currency1`, `aggregator`, `oracleInverted`, `poolId`, `curator`, `initializer`, `deploymentBlock`.
+Fields: `chainId`, `hook`, `poolManager`, `usdc`, `weth`, `currency0`, `currency1`, `aggregator`, `oracleInverted`, `poolId`, `curator`, `initializer`, `deploymentBlock`. Deployment files for other chains (`1301.json`) leave out `poolId`; derive it from the hook's `poolKey()`.
 
 ## Testnet (Unichain Sepolia)
 

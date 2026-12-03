@@ -9,7 +9,6 @@
   "initializer": "0xc7F74e6990121c3d4049bD17705410484C15ec7a",
   "lens": "0x03b0765a0Dd1Ca80F6B6E0B005d3e39e3dF5A3eE",
   "oracleInverted": false,
-  "poolId": "<32-byte pool id: keccak256(abi.encode(hook.poolKey())); not committed, see docs/testnet.md>",
   "poolManager": "0x00B036B58a818B1BC34d502D3fE730Db729e62AC",
   "usdc": "0xD2F513572C259682ABfb58951115b628F457f91F",
   "weth": "0x4200000000000000000000000000000000000006"

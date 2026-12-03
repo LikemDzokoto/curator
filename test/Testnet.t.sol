@@ -11,7 +11,8 @@ import {MandateLens} from "../src/MandateLens.sol";
 import {AggregatorV3Interface} from "../src/interfaces/AggregatorV3Interface.sol";
 
 /// Read-only fork checks of the Unichain Sepolia deployment (deployments/1301.json). Opt in with
-/// TESTNET_RPC_URL=<a Unichain Sepolia RPC>; skipped otherwise, so the default run needs no network.
+/// TESTNET_RPC_URL=<a Unichain Sepolia RPC>; skipped otherwise, so the default run needs no network. The README
+/// check runs always.
 contract TestnetDeploymentTest is Test {
     using PoolIdLibrary for PoolKey;
 
@@ -19,6 +20,16 @@ contract TestnetDeploymentTest is Test {
     address internal constant POOL_MANAGER = 0x00B036B58a818B1BC34d502D3fE730Db729e62AC;
     /// The block holding `initialize` and the first deposit, before any swap.
     uint256 internal constant INIT_BLOCK = 69_441_240;
+
+    function test_AC_4_10_readmeListsTheDeploymentFeed() public view {
+        address aggregator = vm.parseJsonAddress(vm.readFile("./deployments/1301.json"), ".aggregator");
+        assertEq(aggregator, FEED);
+        _assertReadmeLists(aggregator);
+    }
+
+    function _assertReadmeLists(address oracle) internal view {
+        assertTrue(vm.contains(vm.readFile("./README.md"), vm.toString(oracle)), "README does not list the oracle");
+    }
 
     function test_AC_4_10_poolStartsAtTheRealFeedTick() public {
         string memory url = vm.envOr("TESTNET_RPC_URL", string(""));
@@ -36,6 +47,7 @@ contract TestnetDeploymentTest is Test {
         assertEq(vm.parseJsonAddress(json, ".poolManager"), POOL_MANAGER);
         assertEq(address(hook.poolManager()), POOL_MANAGER);
         assertEq(hook.mandate().oracle, FEED, "mandate oracle");
+        _assertReadmeLists(hook.mandate().oracle);
         assertEq(hook.mandate().perfFeeBps, 0, "curator pay disabled");
         assertEq(uint160(address(hook)) & 0x3FFF, 0x28A0, "permission bits");
         assertGt(hook.totalSupply(), 0, "first deposit");
