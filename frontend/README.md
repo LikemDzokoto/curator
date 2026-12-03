@@ -15,7 +15,7 @@ Everything the pages need is exported from `@/data`: plain TypeScript functions 
 
 - Wrap the app in `WagmiProvider` (config with `supportedChains` and one transport per chain) and `QueryClientProvider`.
 - `chainId` is `31337` (anvil) or `1301` (Unichain Sepolia). `selectChain(import.meta.env.VITE_CHAIN_ID)` and `rpcUrl(chain, import.meta.env.VITE_RPC_URL)` give both.
-- Addresses come from `../deployments/<chainId>.json`, served at `/deployments/<chainId>.json` by `vite.config.ts` (copied into `dist/` on build). Required: `chainId, hook, lens, poolManager, currency0, currency1, curator, poolId, deploymentBlock`. `usdc` names the dollar token; extra fields (`weth`, `aggregator`, `initializer`, `oracleInverted`) are accepted. `poolId` may be a placeholder: every read derives the pool id from `hook.poolKey()` (`readVaultState().poolId`, `readOverview().poolId`), and only a real 32-byte value in the file is cross-checked.
+- Addresses come from `../deployments/<chainId>.json`, served at `/deployments/<chainId>.json` by `vite.config.ts` (copied into `dist/` on build). Required: `chainId, hook, lens, poolManager, currency0, currency1, curator, deploymentBlock`. `usdc` names the dollar token; extra fields (`weth`, `aggregator`, `initializer`, `oracleInverted`) are accepted. `poolId` is optional (the testnet file has none): every read derives the pool id from `hook.poolKey()` (`readVaultState().poolId`, `readOverview().poolId`); only a real 32-byte value in a file is cross-checked.
 - `evidence/results.json` is served at `/evidence/results.json` the same way.
 - Amounts are `bigint` raw token units (use `parseUnits` and `formatUnits` with `token0.decimals` and `token1.decimals`). Shares have 18 decimals.
 

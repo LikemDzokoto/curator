@@ -32,8 +32,8 @@ export async function readOverview(client: PublicClient, d: Deployment): Promise
   if (m.kind !== "ok") return m;
   try {
     const poolId = await readPoolId(client, d.hook);
-    // The file may carry a placeholder pool id; only a real 32-byte value is cross-checked.
-    if (/^0x[0-9a-fA-F]{64}$/.test(d.poolId) && poolId.toLowerCase() !== d.poolId.toLowerCase()) return { kind: "wrong-pool", reason: `The hook is bound to pool ${poolId}, the deployment file says ${d.poolId}` };
+    // The file need not carry a pool id (or may hold a placeholder); only a real 32-byte value is cross-checked.
+    if (d.poolId && /^0x[0-9a-fA-F]{64}$/.test(d.poolId) && poolId.toLowerCase() !== d.poolId.toLowerCase()) return { kind: "wrong-pool", reason: `The hook is bound to pool ${poolId}, the deployment file says ${d.poolId}` };
     const receipts = await readReceipts(client, d);
     const permissions = permissionFlags(d.hook);
     return {

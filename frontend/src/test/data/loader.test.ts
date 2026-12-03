@@ -10,9 +10,10 @@ import { priceGuardErrorsAbi } from "@/abi/PriceGuard";
 import { useOverview, useReceipts, useVault } from "@/data/hooks";
 import { describeMandate } from "@/data/mandate";
 import { readOverview } from "@/data/overview";
+import { poolIdOf, readVaultState } from "@/data/state";
 import { loadDeployment, parseDeployment } from "@/lib/deployment";
 import { permissionFlags } from "@/lib/mandate";
-import { deployment, fileFetcher, mandate, node, wagmiConfig, wrapper } from "./mock";
+import { deployment, fileFetcher, mandate, node, vaultReads, wagmiConfig, wrapper } from "./mock";
 
 const out = (name: string) => resolve(__dirname, `../../../../out/${name}.sol/${name}.json`);
 const testnet = { ...deployment, chainId: 1301 };
@@ -44,6 +45,16 @@ describe("deployment loader and ABIs", () => {
   it("AC-11.1: a 1301 file with a placeholder pool id and the extra fields loads", () => {
     const file = { ...testnet, poolId: "<32-byte pool id>", usdc: testnet.currency0, weth: testnet.currency1, aggregator: testnet.lens, initializer: testnet.curator, oracleInverted: true };
     expect(parseDeployment(1301, file)).toMatchObject({ kind: "ok", deployment: file });
+  });
+
+  it("AC-11.1: a 1301-shaped file without poolId loads, and the pool id is derived from hook.poolKey()", async () => {
+    const { poolId: _, ...rest } = testnet;
+    const file = { ...rest, usdc: testnet.currency0, weth: testnet.currency1, aggregator: testnet.lens, initializer: testnet.curator, oracleInverted: true };
+    const r = await loadDeployment(1301, fileFetcher(file));
+    expect(r).toMatchObject({ kind: "ok", deployment: file });
+    if (r.kind !== "ok") return;
+    expect(r.deployment).not.toHaveProperty("poolId");
+    expect((await readVaultState(node(vaultReads()).client, r.deployment)).poolId).toBe(poolIdOf(key));
   });
 
   it("AC-11.2: missing, bad address, other chain and unsupported chain each name the state and reason", async () => {
