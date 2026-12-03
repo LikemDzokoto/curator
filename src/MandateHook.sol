@@ -22,7 +22,7 @@ import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {LiquidityAmounts} from "@uniswap/v4-periphery/src/libraries/LiquidityAmounts.sol";
 import {CurrencySettler} from "@openzeppelin/uniswap-hooks/src/utils/CurrencySettler.sol";
-import {Mandate, Slot, EpochStats, Rebalance, Receipt} from "./libraries/MandateTypes.sol";
+import {Mandate, Slot, EpochStats, Rebalance, Receipt, FeeBudget} from "./libraries/MandateTypes.sol";
 import {PriceGuard} from "./libraries/PriceGuard.sol";
 import {MandateValidation} from "./libraries/MandateValidation.sol";
 import {Valuation} from "./libraries/Valuation.sol";
@@ -284,6 +284,11 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     /// only rises. Appended after `cumulativeReceipts`.
     int256 public highWater;
 
+    /// @notice The lifetime fee budget that caps curator pay (ADR 0011): all fees the slots ever collected and the fee
+    /// value already paid. Appended after `highWater` (three slots). Pokes only add to the fee sums (saturating); no
+    /// withdrawal reads them.
+    FeeBudget public feeBudget;
+
     /// @notice Curator pay (spec 9.4): `shares` were minted to the curator because a settlement lifted cumulative
     /// receipts to the new mark `highWater`. A rise too small to mint a share moves the mark without this event.
     event CuratorPaid(uint256 shares, int256 highWater);
@@ -533,7 +538,11 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     /// shares only, never tokens.
     function _payCurator() internal {
         (int256 mark, uint256 shares) =
-            ReceiptMath.pay(_slots, idle0, idle1, openTick, cumulativeReceipts, highWater, totalSupply());
+            ReceiptMath.pay(
+                feeBudget,
+                _slots,
+                ReceiptMath.PayCtx(idle0, idle1, openTick, cumulativeReceipts, highWater, totalSupply())
+            );
         if (mark == highWater) return;
         highWater = mark;
         if (shares == 0) return;
@@ -695,6 +704,9 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         uint256 epoch = currentEpoch();
         (fees0, fees1, idle0, idle1) =
             VaultOps.poke(poolManager, _poolKey, _slots, _epochStats[epoch], epoch, idle0, idle1);
+        // Every slot fee is collected here: each action pokes before it moves liquidity (ADR 0011).
+        feeBudget.fees0 = ReceiptMath.saturatingAdd(feeBudget.fees0, fees0);
+        feeBudget.fees1 = ReceiptMath.saturatingAdd(feeBudget.fees1, fees1);
     }
 
     /// @dev The one place a delta against the PoolManager is closed, used by every action. A negative amount is a

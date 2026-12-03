@@ -20,6 +20,9 @@ contract ReceiptMathHarness {
     int256 public cumulative;
     int256 public highWater;
     uint256 public supply;
+    uint256 public fees0;
+    uint256 public fees1;
+    uint256 public paidFee;
 
     constructor(uint16 bps, uint256 supply_) {
         perfFeeBps = bps;
@@ -29,10 +32,24 @@ contract ReceiptMathHarness {
     function settle(int256 receipt, uint256 nav) external returns (uint256 gain, uint256 fee, uint256 shares) {
         cumulative += receipt;
         int256 mark;
-        (mark, fee, shares) = ReceiptMath.quote(cumulative, highWater, perfFeeBps, nav, supply);
+        (mark, fee, shares) = ReceiptMath.quote(cumulative, highWater, perfFeeBps, type(uint256).max, nav, supply);
         gain = uint256(mark - highWater);
         highWater = mark;
         supply += shares;
+    }
+
+    /// The same under the lifetime fee budget (ADR 0011): `new0`/`new1` are collected first, as the settlement's poke does.
+    function settleCapped(uint256 new0, uint256 new1, uint160 sqrtP, int256 receipt, uint256 nav)
+        external
+        returns (uint256 fee, uint256 shares)
+    {
+        fees0 += new0;
+        fees1 += new1;
+        cumulative += receipt;
+        uint256 left = ReceiptMath.room(perfFeeBps, fees0, fees1, sqrtP, paidFee);
+        (highWater, fee, shares) = ReceiptMath.quote(cumulative, highWater, perfFeeBps, left, nav, supply);
+        supply += shares;
+        if (shares != 0) paidFee += fee;
     }
 }
 
@@ -91,12 +108,62 @@ contract ReceiptMathTest is Test {
         assertEq(ReceiptMath.sharesFor(type(uint128).max, type(uint256).max, type(uint256).max), 0, "absurd supply");
         assertEq(ReceiptMath.sharesFor(1e30, 1e30 + 1, 1e30), 0, "absurd result");
         // a gain of 9 units at 1000 bps floors to fee 0: the mark moves as the spec writes it, nothing is minted
-        (int256 mark, uint256 fee, uint256 shares) = ReceiptMath.quote(9, 0, 1000, 1e18, 1e18);
+        (int256 mark, uint256 fee, uint256 shares) = ReceiptMath.quote(9, 0, 1000, type(uint256).max, 1e18, 1e18);
         assertEq(mark, 9);
         assertEq(fee + shares, 0);
-        (mark, fee, shares) = ReceiptMath.quote(30e18, 0, 0, NAV, NAV); // perfFeeBps 0
+        (mark, fee, shares) = ReceiptMath.quote(30e18, 0, 0, type(uint256).max, NAV, NAV); // perfFeeBps 0
         assertEq(mark, 30e18);
         assertEq(fee + shares, 0);
+    }
+
+    // ADR 0011: budget 10% of 20 = 2; spent; nothing without new fees; new fees (100 more) open it again
+    function test_budget_anExhaustedBudgetPaysNothingUntilNewFeesRestoreIt() public {
+        uint160 one = 1 << 96;
+        (uint256 fee, uint256 shares) = m.settleCapped(0, 20e18, one, 30e18, NAV);
+        assertEq(fee, 2e18, "the 3 USD fee is cut to the 2 USD budget");
+        assertEq(shares, 2000400080016003200); // 2 * 10_000 / 9_998
+        assertEq(m.highWater(), 30e18);
+        (fee, shares) = m.settleCapped(0, 0, one, 10e18, NAV);
+        assertEq(fee + shares, 0, "exhausted");
+        assertEq(m.highWater(), 40e18, "the mark still moves: the excess is not carried");
+        assertEq(m.paidFee(), 2e18);
+        (fee, shares) = m.settleCapped(0, 100e18, one, 20e18, NAV); // budget 12, 10 left
+        assertEq(fee, 2e18, "within budget: paid as without a cap");
+        assertEq(shares, 2000800240064016003); // 2 * 10_002.000400080016003200 / 9_998
+        assertEq(m.paidFee(), 4e18);
+    }
+
+    function test_budget_extremeSumsSaturateAndNeverRevert() public pure {
+        uint256 max = type(uint256).max;
+        assertEq(ReceiptMath.saturatingAdd(max, 1), max);
+        assertEq(ReceiptMath.saturatingAdd(max - 1, 1), max);
+        assertEq(ReceiptMath.saturatingAdd(2, 3), 5);
+        assertGt(ReceiptMath.room(5000, max, max, TickMath.MAX_SQRT_PRICE - 1, 0), 0);
+        assertEq(ReceiptMath.room(5000, max, max, TickMath.MAX_SQRT_PRICE - 1, max), 0);
+        assertEq(ReceiptMath.room(1000, 0, 100, 1 << 96, 11), 0, "paid above the cap (the price fell)");
+        assertEq(ReceiptMath.room(1000, 50, 50, 1 << 96, 4), 6);
+    }
+
+    function testFuzz_U52_paidFeeNeverExceedsPerfFeeOfTheLifetimeFeesWhenPaying(
+        int96[8] calldata receipts,
+        uint96[8] calldata new0,
+        uint96[8] calldata new1,
+        int24[8] calldata ticks,
+        uint16 bps
+    ) public {
+        bps = uint16(bound(bps, 0, 5000));
+        ReceiptMathHarness h = new ReceiptMathHarness(bps, 10_000e18);
+        for (uint256 i; i < 8; i++) {
+            uint160 sqrtP = TickMath.getSqrtPriceAtTick(int24(bound(ticks[i], -100_000, 100_000)));
+            uint256 before = h.paidFee();
+            (, uint256 shares) = h.settleCapped(new0[i], new1[i], sqrtP, receipts[i], type(uint96).max);
+            if (shares == 0) {
+                assertEq(h.paidFee(), before);
+                continue;
+            }
+            uint256 life = FullMath.mulDiv(FullMath.mulDiv(h.fees0(), sqrtP, 1 << 96), sqrtP, 1 << 96) + h.fees1();
+            assertLe(h.paidFee(), life * bps / 10_000, "paidFee <= perfFee of the lifetime fees");
+        }
     }
 
     function testFuzz_U52_mintedValueNeverExceedsPerfFeeOfTheHighWaterGains(
@@ -134,6 +201,47 @@ contract ReceiptMathTest is Test {
 abstract contract PayBase is MoveBase {
     uint256 constant CUMULATIVE_SLOT = 23;
     uint256 constant HIGH_WATER_SLOT = 24;
+    uint256 constant LIFE_FEES0_SLOT = 25;
+    uint256 constant LIFE_FEES1_SLOT = 26;
+    uint256 constant PAID_FEE_SLOT = 27;
+
+    /// What traders paid into the pool through `_trade`, in token units (the price stays about 1).
+    uint256 volume;
+
+    /// A swap to a price limit that counts the input it took from this contract.
+    function _trade(bool zeroForOne, uint256 amountIn, int24 limitTick) internal {
+        Currency c = zeroForOne ? currency0 : currency1;
+        uint256 before = _bal(c, address(this));
+        _swapTo(zeroForOne, amountIn, TickMath.getSqrtPriceAtTick(limitTick));
+        volume += before - _bal(c, address(this));
+    }
+
+    /// `perfFeeBps` (10%) of every swap fee any trader paid: no vault can have collected more (hand bound at price 1;
+    /// the 1000 wei cover v4 rounding the fee up on each swap step).
+    function _payCeiling() internal view returns (uint256) {
+        return (volume * FEE / 1e6 + 1000) / 10;
+    }
+
+    function _paidFee() internal view returns (uint256 p) {
+        (,, p) = h.feeBudget();
+    }
+
+    /// The lifetime fees as token units added up.
+    function _lifeFees() internal view returns (uint256) {
+        (uint256 f0, uint256 f1,) = h.feeBudget();
+        return f0 + f1;
+    }
+
+    /// The lifetime fees valued at the block-open price, as the budget values them.
+    function _lifeValue() internal view returns (uint256) {
+        (uint256 f0, uint256 f1,) = h.feeBudget();
+        uint160 sp = TickMath.getSqrtPriceAtTick(h.openTick());
+        return FullMath.mulDiv(FullMath.mulDiv(f0, sp, 1 << 96), sp, 1 << 96) + f1;
+    }
+
+    function _curatorValue() internal view returns (uint256) {
+        return FullMath.mulDiv(h.balanceOf(_curator()), _nav(), h.totalSupply());
+    }
 
     function _next(uint256 dt) internal {
         vm.roll(vm.getBlockNumber() + 1);
@@ -197,6 +305,7 @@ abstract contract PayBase is MoveBase {
     function _settlePaid(uint256 id, int256 markBefore) internal returns (uint256 fee, uint256 shares, uint256 nav) {
         uint256 supply = h.totalSupply();
         uint256 held = h.balanceOf(_curator());
+        uint256 paidBefore = _paidFee();
         vm.recordLogs();
         h.settleReceipt(id);
         (uint256 n, uint256 evShares, int256 evMark) = _paidEvents(vm.getRecordedLogs());
@@ -209,6 +318,7 @@ abstract contract PayBase is MoveBase {
         assertEq(h.balanceOf(_curator()) - held, shares, "shares minted to the curator");
         assertEq(h.totalSupply(), supply + shares);
         assertEq(h.highWater(), cum);
+        assertEq(_paidFee(), paidBefore + fee, "an honest receipt within budget pays the whole fee");
         assertEq(n, 1, "one CuratorPaid");
         assertEq(evShares, shares);
         assertEq(evMark, cum);
@@ -310,32 +420,67 @@ contract MandatePayTest is PayBase {
         assertGt(uint256(v) / 10, _nav(), "the fee is above nav");
         assertEq(h.totalSupply(), supply);
         assertEq(h.highWater(), v);
+        assertEq(_paidFee(), 0, "nothing minted, nothing counted as paid");
     }
 
-    /// EXPOSURE (docs/decisions.md, ticket 21), spec-conformant: the receipt keeps the size of the move even after the
-    /// capital behind it has left, and the fee growth per unit of liquidity in the thinner pool is then credited to
-    /// that size. 99% of the vault leaves after the move; the pay far exceeds 10% of the fees the vault earned.
-    function test_exposure_aReceiptSizedOnWithdrawnCapitalChargesTheRemainingHolders() public {
-        address small = address(0x5A11);
-        h.transfer(small, h.balanceOf(address(this)) / 100);
+    /// Attack (ADR 0011): the receipt keeps the size of the move after 99% of the capital has left, and the fee growth of
+    /// the thinner pool is credited to that size. Without the budget the pay was about 10 times ALL fees earned.
+    function test_attack_aReceiptSizedOnWithdrawnCapitalPaysAtMostPerfFeeOfTheFeesCollected() public {
+        h.transfer(address(0x5A11), h.balanceOf(address(this)) / 100);
         _move(IDLE, 1, -600, 600, 5000);
         h.withdraw(h.balanceOf(address(this)), 0, 0, address(this));
         _next(1 minutes);
         for (uint256 i; i < 20; i++) {
-            _swap(false, 0.5e18);
-            _swapTo(true, 100e18, TickMath.getSqrtPriceAtTick(0));
+            _trade(false, 0.5e18, 600);
+            _trade(true, 100e18, 0);
         }
         _next(1 hours);
-        h.poke();
-        uint256 earned = h.epochStats(0).fees0 + h.epochStats(0).fees1;
         int256 v = h.settleReceipt(1);
-        uint256 nav = _nav();
-        uint256 taken = FullMath.mulDiv(h.balanceOf(_curator()), nav, h.totalSupply());
-        console2.log("fees the vault really earned (wei)", earned);
+        uint256 taken = _curatorValue();
+        console2.log("swap fees traders paid (wei)", volume * FEE / 1e6);
+        console2.log("fees the vault collected (wei)", _lifeFees());
         console2.log("receipt value (wei)", uint256(v));
         console2.log("curator pay value (wei)", taken);
-        console2.log("vault nav (wei)", nav);
-        assertGt(taken, earned, "pay exceeds ALL the fees earned, not 10% of them");
+        assertApproxEqAbs(_lifeFees(), volume * FEE / 1e6, 1000, "every slot fee is counted");
+        assertGt(uint256(v) / 10, _lifeFees(), "the receipt itself is still inflated");
+        assertGt(taken, 0);
+        assertEq(_paidFee(), _lifeValue() / 10, "cut to the budget");
+        assertLe(taken, _payCeiling(), "total pay <= perfFee of all fees");
+    }
+
+    function test_budget_anExhaustedBudgetMovesTheMarkMintsNothingAndNewFeesRestorePay() public {
+        _positiveReady(1);
+        h.poke();
+        uint256 spent = _lifeValue() / 10;
+        vm.store(HOOK, bytes32(PAID_FEE_SLOT), bytes32(spent)); // as if earlier pay had used it all
+        uint256 supply = h.totalSupply();
+        int256 v = h.settleReceipt(1);
+        assertGt(v, 0);
+        assertEq(h.totalSupply(), supply, "nothing minted");
+        assertEq(h.highWater(), v, "the mark moves");
+        assertEq(_paidFee(), spent);
+        _positiveReady(2); // new fees
+        _settlePaid(2, v);
+        assertLe(_paidFee(), _lifeValue() / 10);
+    }
+
+    function test_budget_noStateOfTheBudgetCanRevertAWithdrawalOrASettlement() public {
+        uint256 max = type(uint256).max;
+        vm.store(HOOK, bytes32(LIFE_FEES0_SLOT), bytes32(max));
+        vm.store(HOOK, bytes32(LIFE_FEES1_SLOT), bytes32(max));
+        vm.store(HOOK, bytes32(PAID_FEE_SLOT), bytes32(max));
+        _positiveReady(1);
+        _swap(false, 1e18); // uncollected fees: the withdrawal's own poke adds to the full sums
+        (uint256 c0, uint256 c1) = h.withdraw(h.balanceOf(address(this)) / 2, 0, 0, address(this));
+        assertGt(c0 + c1, 0);
+        (uint256 f0, uint256 f1, uint256 p) = h.feeBudget();
+        assertEq(f0, max);
+        assertEq(f1, max);
+        assertEq(p, max);
+        _swapTo(true, 1000e18, TickMath.getSqrtPriceAtTick(0));
+        _next(1 minutes);
+        h.settleReceipt(1);
+        assertEq(h.balanceOf(_curator()), 0, "no room left");
     }
 
     // AC-5.3, I-4: five positive receipts through the real hook leave the curator's tokens alone and add only shares
@@ -377,6 +522,55 @@ contract MandatePayTest is PayBase {
             assertFalse(vm.contains(n, "payable"), names[i]);
         }
         assertTrue(sawSettle, "the scan really read the hook ABI");
+    }
+}
+
+/// Attack (ADR 0011), no withdrawal and the share supply unchanged: open a receipt, move the capital out of the range,
+/// wash trade the thin range left behind and settle only the first receipt.
+abstract contract MovedOutBase is PayBase {
+    function _attack(uint256 loops) internal {
+        _move(IDLE, 1, -600, 600, 5000);
+        _next(1 hours);
+        _exec(_intent(1, 2, 600, 1800, 10_000));
+        uint256 supply = h.totalSupply();
+        _next(1 minutes);
+        for (uint256 i; i < loops; i++) {
+            _trade(false, 100e18, 500);
+            _trade(true, 100e18, -500);
+        }
+        _trade(false, 1000e18, 0);
+        _next(1 hours);
+        assertEq(h.totalSupply(), supply);
+        int256 v = h.settleReceipt(1);
+        uint256 taken = _curatorValue();
+        console2.log("swap fees traders paid (wei)", volume * FEE / 1e6);
+        console2.log("fees the vault collected (wei)", _lifeFees());
+        console2.log("receipt value (wei)", uint256(v));
+        console2.log("curator pay value (wei)", taken);
+        assertGt(uint256(v) / 10, _payCeiling(), "uncapped, the pay would break the bound");
+        assertLe(_paidFee(), _lifeValue() / 10);
+        assertLe(taken, _paidFee());
+        assertLe(taken, _payCeiling(), "total pay <= perfFee of all fees");
+    }
+}
+
+contract MandatePayMovedOutFloor20Test is MovedOutBase {
+    function setUp() public {
+        _boot(_mandate(2000, 60_000));
+    }
+
+    function test_attack_washTradingAfterMovingOutPaysAtMostPerfFeeOfTheFeesCollected() public {
+        _attack(100);
+    }
+}
+
+contract MandatePayMovedOutNoFloorTest is MovedOutBase {
+    function setUp() public {
+        _boot(_mandate(0, 60_000));
+    }
+
+    function test_attack_washTradingThroughDustAloneCannotTakeTheVault() public {
+        _attack(100);
     }
 }
 
