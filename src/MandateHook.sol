@@ -35,6 +35,7 @@ import {TokenOps} from "./libraries/TokenOps.sol";
 import {VaultOps} from "./libraries/VaultOps.sol";
 import {TrackRecord} from "./libraries/TrackRecord.sol";
 import {ReceiptOps} from "./libraries/ReceiptOps.sol";
+import {ReceiptMath} from "./libraries/ReceiptMath.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 
 /// @title MandateHook
@@ -279,6 +280,13 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     /// @notice The sum of every settled receipt's value (spec 9.4), token1 units at each settlement's guarded price. Moves
     /// only at settlement. Appended after the other variables so the earlier storage layout is unchanged.
     int256 public cumulativeReceipts;
+    /// @notice The highest cumulative receipts total curator pay has been settled against (spec 9.4); starts at 0 and
+    /// only rises. Appended after `cumulativeReceipts`.
+    int256 public highWater;
+
+    /// @notice Curator pay (spec 9.4): `shares` were minted to the curator because a settlement lifted cumulative
+    /// receipts to the new mark `highWater`. A rise too small to mint a share moves the mark without this event.
+    event CuratorPaid(uint256 shares, int256 highWater);
 
     // The mandate lives in bytecode: one immutable per field, written only by the constructor.
     address internal immutable CURATOR;
@@ -514,15 +522,24 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
         _resolve(delta); // the dust and the fees it earned come back to idle
         cumulativeReceipts += res.value;
         openReceipts -= 1;
-        _payCurator(res.value); // ticket 21 plugs in here: spec 9.4, after cumulativeReceipts is updated
+        _payCurator(); // spec 9.4, after cumulativeReceipts is updated and the dust is back in idle
         emit ReceiptSettled(id, res.act, res.cf, res.value);
         _checkpoint();
         return res.value;
     }
 
-    /// @dev HOOK POINT for curator pay (spec 9.4, ticket 21): called once per settlement, after `cumulativeReceipts` and
-    /// `openReceipts` are updated and the dust is back in idle, before the checkpoint. A no-op until ticket 21.
-    function _payCurator(int256 value) internal {}
+    /// @dev Curator pay (spec 9.4), once per settlement and before the checkpoint, so NAV per share includes the
+    /// dilution. The rule and the NAV are in `ReceiptMath.pay`; the mint is the hook's own ERC-20. The curator gets
+    /// shares only, never tokens.
+    function _payCurator() internal {
+        (int256 mark, uint256 shares) =
+            ReceiptMath.pay(_slots, idle0, idle1, openTick, cumulativeReceipts, highWater, totalSupply());
+        if (mark == highWater) return;
+        highWater = mark;
+        if (shares == 0) return;
+        _mint(CURATOR, shares);
+        emit CuratorPaid(shares, mark);
+    }
 
     /// @notice The pool this hook is bound to. All zero until the pool is initialized.
     function poolKey() external view returns (PoolKey memory) {

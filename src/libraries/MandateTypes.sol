@@ -61,7 +61,7 @@ struct Rebalance {
 
 /// @notice A Decision Receipt (spec 9.2), opened inside the rebalance unlock and settled by ticket 19. Field order is
 /// the spec's, except `settled`, which sits in the first storage word (28 bytes of times and ticks plus the flag) so
-/// the struct packs into 10 words. No value is stored at opening: settlement (`ReceiptOps`) computes it from `fg*` (fee
+/// the struct packs into 9 words. No value is stored at opening: settlement (`ReceiptOps`) computes it from `fg*` (fee
 /// growth inside each range right after the move) and `lOld`/`lNew`, and fills `dustLimited` and `value`. For an IDLE move `oldLower == oldUpper == 0`, `lOld == 0` and
 /// `idleOld0/1` hold the idle amounts deployed.
 struct Receipt {
