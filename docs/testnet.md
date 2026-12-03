@@ -49,14 +49,29 @@ WETH is currency0 and mock USDC currency1, so `oracleInverted = false`. Fee 3000
 | 69441350 to 69441355 | DemoRouter and its approvals |
 | 69441359 | `executeRebalance`: 25% of idle into slot 1 (ticks -203340 to -202740), 2001 bps moved. Opens Decision Receipt 1 at 10:29:47 UTC |
 | after 69441359 | Three swaps through DemoRouter: +100 ticks, -100 ticks, back to -202988 |
+| 69445414 | `push()`: a swap moves the pool to tick -202851, 200 ticks above the oracle tick (-203051) |
+| 69445479 | `pushed()`: a swap brings the pool back to the oracle price |
+| 69445577 | `turn()`: **Decision Receipt 1 settled** at +35307 raw mock USDC units (+0.035307 mUSDC). Cumulative receipts and high-water mark are both 35307. No shares minted: `perfFeeBps` is 0 |
+| 69445580 | `executeRebalance`: all of slot 1 to ticks -202140 to -201540, above the price. Opens **Decision Receipt 2** at 11:40:08 UTC |
+| 69445583 to 69445589 | Three swaps through DemoRouter: +100 ticks, -100 ticks, back to -203051 |
 
-The `ShiftTooLarge` refusal (limit 1200, attempted 1230) was simulated by the script against live chain state and not sent, so it has no transaction.
+## Refused moves
+
+The script signs each of these as the curator, simulates it against live chain state and requires the exact error. A refused move is never sent, so none of them has a transaction.
+
+| Phase | Error | Limit | Attempted |
+|---|---|---|---|
+| `start()` | `ShiftTooLarge` | 1200 ticks | 1230 ticks |
+| `pushed()` | `PriceOutOfBand` (in the block after the push) | 150 ticks | 200 ticks |
+| `turn()` | `MoveBudgetExceeded` | 5000 bps | 8297 bps (rounded up) |
+
+Receipt 1's value is real on-chain arithmetic on a very small testnet pool whose only swaps are the demo's own. It is not evidence about any curator's skill.
 
 ## Still pending
 
-As of this writing nothing has been settled. Receipt 1 can settle from 11:29:47 UTC. Not yet run: `push()`, `pushed()` (`PriceOutOfBand` refusal), `turn()` (settles receipt 1, `MoveBudgetExceeded` refusal, opens receipt 2), `finish()` (at least an hour after `turn()`: settles receipt 2, opens receipt 3, withdraws 10%).
+Receipt 2 is open: it has not settled and no value for it is claimed. `finish()` has not been run. It can run from 12:40:08 UTC on 2026-12-03, one hour after receipt 2 opened. It settles receipt 2, opens receipt 3 and withdraws 10% of the depositor's shares.
 
-## Running the remaining phases
+## Running the remaining phase
 
 From a checkout holding `deployments/1301.json` and the git-ignored `deployments/1301.demo.json` (content: `{"demoRouter": "0xd6299b0529ef56ADdE5998BDD4793E444f9eC2eA"}`), in Git Bash:
 
@@ -66,14 +81,11 @@ export PRIVATE_KEY="0x${PRIVATE_KEY#0x}"   # forge needs the 0x prefix
 export PATH="$PATH:$HOME/.foundry/bin"
 run() { forge script script/Demo.s.sol --sig "$1()" --rpc-url "$RPC_URL" "${@:2}"; }
 
-run push                                              # dry run first, then:
-run push --broadcast --slow --gas-estimate-multiplier 200
-run pushed --broadcast --slow --gas-estimate-multiplier 200   # not before 11:29:47 UTC
-run turn --broadcast --slow --gas-estimate-multiplier 200     # right after pushed
-run finish --broadcast --slow --gas-estimate-multiplier 200   # at least 1 hour after turn's rebalance
+run finish                                              # dry run first
+run finish --broadcast --slow --gas-estimate-multiplier 200
 ```
 
-Dry-run each phase (without `--broadcast`) before sending it. If a phase fails with `PriceOutOfBand` because ETH moved, run `realign` the same way first. Settlement alone, for any open receipt past its window, is also covered by `turn` and `finish`; the signs of the receipts on testnet are logged, not guaranteed.
+If it fails with `PriceOutOfBand` because ETH moved, run `realign` the same way first. The sign of a receipt on testnet is logged, not guaranteed.
 
 ## Redeploy and rollback
 
