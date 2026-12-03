@@ -22,6 +22,10 @@ library MandateValidation {
     /// @notice curatorTimeout of zero would let anyone force the passive fallback the moment the vault opens, which defeats the curator.
     error ZeroCuratorTimeout();
 
+    /// @notice receiptWindow of zero would let a receipt settle in the block it opens, so a curator could settle at once
+    /// against a price it just pushed: a receipt must wait for at least one second of real fee growth.
+    error ZeroReceiptWindow();
+
     uint16 internal constant MAX_FLOOR_BPS = 10_000;
     uint16 internal constant MAX_PERF_FEE_BPS = 5_000; // builder's choice of cap (spec section 4)
 
@@ -40,5 +44,6 @@ library MandateValidation {
         if (m.epochLength == 0) revert ZeroEpochLength();
         if (m.oracleMaxAge == 0) revert ZeroOracleMaxAge();
         if (m.curatorTimeout == 0) revert ZeroCuratorTimeout();
+        if (m.receiptWindow == 0) revert ZeroReceiptWindow();
     }
 }

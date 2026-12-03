@@ -96,6 +96,10 @@ _Avoid_: Carry-forward, watermark balance
 Vault shares minted to the curator when a settlement lifts cumulative receipts above the high-water mark. The curator never receives tokens.
 _Avoid_: Accrued fee, claim, commission
 
+**Fee budget**:
+The cap on curator pay: in total never more than `perfFeeBps` of all the fees the vault's slots ever collected, including fees since withdrawn. It does not protect depositors from fee recycling, so the deployment sets `perfFeeBps` to 0 (ADR 0011).
+_Avoid_: Allowance, accrued balance
+
 **Passive fallback**:
 What anyone can trigger when the curator has been silent past `curatorTimeout`: slots 1 to 3 are emptied into idle and redeployed full-range when the guard passes.
 _Avoid_: Emergency mode, pause
