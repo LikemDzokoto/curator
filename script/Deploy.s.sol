@@ -59,7 +59,7 @@ contract Deploy is Script {
         int24 oracleTick;
     }
 
-    function run() external {
+    function run() external virtual {
         require(block.chainid == 31337, "Deploy: anvil only (chain 31337)");
         uint256 pk = vm.envUint("PRIVATE_KEY");
         address broadcaster = vm.addr(pk);
@@ -123,12 +123,14 @@ contract Deploy is Script {
             IERC20Metadata(Currency.unwrap(d.currency1)).decimals(),
             d.oracleInverted
         );
+        // The read-only views live in the stateless lens (steering 21), which the frontend reads from deployments/<chainId>.json.
+        // It only stores the hook's address, so it goes in before `initialize`: the demo's first deposit follows that at once.
+        d.lens = address(new MandateLens(IMandateHook(mined)));
+        _beforePoolInit(d);
         IPoolManager(d.poolManager).initialize(key, TickMath.getSqrtPriceAtTick(startTick));
 
         d.poolId = key.toId();
         (, d.poolTick,,) = StateLibrary.getSlot0(IPoolManager(d.poolManager), d.poolId);
-        // The read-only views live in the stateless lens (steering 21), which the frontend reads from deployments/<chainId>.json.
-        d.lens = address(new MandateLens(IMandateHook(mined)));
         // Now bound: read the lens's oracle view and compare.
         d.oracleTick = MandateLens(d.lens).oracleTick();
         int256 diff = int256(d.poolTick) - int256(d.oracleTick);
@@ -140,6 +142,10 @@ contract Deploy is Script {
         require(dist <= m.priceBandTicks, "Deploy: pool is not at the oracle tick");
         require(MandateHook(mined).bound(), "Deploy: hook did not bind");
     }
+
+    /// @dev Runs in the broadcast just before the pool is initialized (`d.hook` and `d.lens` exist). Demo.s.sol approves
+    /// its first deposit here.
+    function _beforePoolInit(Deployment memory d) internal virtual {}
 
     /// @notice Token order is by address. The feed quotes USD per ETH, i.e. USDC per WETH, so it matches the
     /// library's non-inverted convention (token1 per token0) exactly when WETH is currency0. When USDC sorts

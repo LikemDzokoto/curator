@@ -5,17 +5,18 @@ Category by name: `testFuzz_` is fuzz, `invariant_` is invariant, `test_attack_`
 
 | Suite | Count |
 |---|---|
-| Unit | 368 |
+| Unit | 371 |
 | Fuzz | 23 |
 | Invariant | 7 properties, run as 1 campaign (forge counts it as 1 test) |
 | Attack | 14 |
 
-Forge's total is 406 (368 + 23 + 14 + 1).
+Forge's total is 409 (371 + 23 + 14 + 1).
 
 ## Per file
 
 | File | unit | fuzz | attack | invariant properties |
 |---|---|---|---|---|
+| test/Demo.t.sol | 3 | 0 | 0 | 0 |
 | test/Deploy.t.sol | 8 | 0 | 0 | 0 |
 | test/Mandate.Attack.Flow.t.sol | 0 | 0 | 6 | 0 |
 | test/Mandate.Attack.Price.t.sol | 0 | 0 | 4 | 0 |
