@@ -62,6 +62,7 @@ contract MandateHandler is Test {
     uint256 public fallbacks;
     uint256 public redeploys;
     uint256 public swaps;
+    uint256 public positiveReceipts;
 
     /// I-4 ghost: the shares announced by CuratorPaid, the only way the curator may gain shares.
     uint256 public curatorPaidShares;
@@ -227,15 +228,37 @@ contract MandateHandler is Test {
         // keep the random walk within +-6000 ticks of the start
         if (t > 6000) zeroForOne = true;
         if (t < -6000) zeroForOne = false;
+        uint160 limit = TickMath.getSqrtPriceAtTick(zeroForOne ? int24(-12000) : int24(12000));
+        // half the calls are three round trips back to the starting price (fees, no net move); the rest push it
+        if (_mix(amount) % 2 == 0) {
+            _roundTrips(zeroForOne, amount, limit);
+        } else {
+            _trade(zeroForOne, amount, limit);
+        }
+        swaps++;
+    }
+
+    function _roundTrips(bool zeroForOne, uint256 amount, uint160 limit) internal {
+        (uint160 start,) = _spot();
+        for (uint256 i; i < 3; i++) {
+            _trade(zeroForOne, amount, limit);
+            (uint160 now_,) = _spot();
+            if (now_ != start) _trade(!zeroForOne, 1e30, start);
+        }
+    }
+
+    function _trade(bool zeroForOne, uint256 amountIn, uint160 limit) internal {
         router.swap(
             key,
-            SwapParams(
-                zeroForOne, -int256(amount), TickMath.getSqrtPriceAtTick(zeroForOne ? int24(-12000) : int24(12000))
-            ),
+            SwapParams(zeroForOne, -int256(amountIn), limit),
             PoolSwapTest.TestSettings({takeClaims: false, settleUsingBurn: false}),
             ""
         );
-        swaps++;
+    }
+
+    /// Hash a fuzzed word before slicing it, so small and dictionary values do not collapse onto one choice.
+    function _mix(uint256 x) internal pure returns (uint256) {
+        return uint256(keccak256(abi.encode(x)));
     }
 
     function warpAndRefresh(uint256 secs) external floorKept {
@@ -260,14 +283,16 @@ contract MandateHandler is Test {
     // ---- curator ----
 
     function rebalance(uint256 seed, bool prepare) public floorKept {
-        if (prepare) {
-            // a sound market: an hour on, a new block, a feed that agrees with spot
-            _pass(1 hours);
+        seed = _mix(seed);
+        if (prepare || (seed >> 128) % 4 != 0) {
+            // a sound market: an hour on (a new epoch if this one is used up), a new block, a feed that agrees with spot
+            EpochStats memory used = h.epochStats(h.currentEpoch());
+            _pass(used.rebalances >= 4 || used.movedBps > 3500 ? 1 days : 1 hours);
             _syncFeed();
         }
         Ghost memory g;
         g.r = _intent(seed);
-        g.flaw = (seed >> 200) % 16; // 0 wrong key, 1 wrong nonce, 2 expired, else sound
+        g.flaw = (seed >> 200) % 24; // 0 wrong key, 1 wrong nonce, 2 expired, else sound
         if (g.flaw == 1) g.r.nonce += 1;
         if (g.flaw == 2) g.r.deadline = uint64(block.timestamp - 1);
         bytes memory sig = _sign(g.r, g.flaw == 0 ? 0xBAD : CURATOR_KEY);
@@ -368,38 +393,46 @@ contract MandateHandler is Test {
         ok[17] = SlotOps.InsufficientIdle.selector;
     }
 
-    /// Mostly sound intents against the current slots; some break a bound (floor, shift up to 1500, small width).
+    /// Mostly sound intents against the current slots; a few break a bound (floor, shift up to 1500, width 540).
     function _intent(uint256 seed) internal view returns (Rebalance memory r) {
         uint8 from = IDLE;
-        uint256 pick = seed % 8;
+        uint8 empty; // a free slot, 0 if none
         for (uint8 k; k < 3; k++) {
-            uint8 i = uint8((pick + k) % 3) + 1;
-            if (pick < 5 && h.slotAt(i).liquidity != 0) {
-                from = i;
-                break;
-            }
+            uint8 i = uint8((seed + k) % 3) + 1;
+            if (h.slotAt(i).liquidity == 0) empty = i;
+            else if ((seed >> 8) % 2 == 0) from = i;
         }
-        if ((seed >> 8) % 32 == 0) from = 0;
-        uint8 to = uint8((seed >> 16) % 3) + 1;
-        for (uint8 i = 1; i < 4; i++) {
-            if ((seed >> 24) % 4 != 0 && h.slotAt(i).liquidity == 0) {
-                to = i;
-                break;
-            }
-        }
-        uint16 bps = uint16(1 + (seed >> 32) % 4000);
-        if (from != IDLE && (seed >> 48) % 3 == 0) {
+        uint8 to = empty != 0 ? empty : (from != IDLE ? from : uint8((seed >> 16) % 3) + 1);
+        uint16 bps = uint16(100 + (seed >> 32) % 1400);
+        if (from != IDLE && (empty == 0 || (seed >> 48) % 4 == 0)) {
             bps = 10_000;
             to = from;
         }
+        if ((seed >> 56) % 32 == 0) from = 0;
+        int24 width = int24(uint24(((seed >> 96) % 21 + 10) * 60)); // 600 to 1800
+        if ((seed >> 112) % 32 == 0) width = 540; // too narrow
         (, int24 center) = _spot();
-        if (from != IDLE && from != 0) {
+        if (from == IDLE) {
+            // deploy on the side of the token that is idle: above spot takes token0, below takes token1
+            if (h.idle0() > 2 * h.idle1()) center += width / 2 + 120;
+            else if (h.idle1() > 2 * h.idle0()) center -= width / 2 + 120;
+            else center += int24(int256((seed >> 64) % 601) - 300);
+        } else if (from != 0) {
             Slot memory s = h.slotAt(from);
-            center = int24((int256(s.tickLower) + s.tickUpper) / 2);
+            // follow the price, at most 900 ticks from the old center
+            int256 old = (int256(s.tickLower) + s.tickUpper) / 2;
+            int256 d = center - old;
+            if (d > 900) d = 900;
+            if (d < -900) d = -900;
+            center = int24(old + d + int256((seed >> 64) % 241) - 120);
         }
-        center += int24(int256((seed >> 64) % 2701) - 1350);
-        int24 width = int24(uint24(((seed >> 96) % 40 + 9) * 60)); // 540 (too narrow) to 2880
+        if ((seed >> 80) % 16 == 0) center += (seed >> 88) % 2 == 0 ? int24(1500) : int24(-1500); // too far
         int24 lower = ((center - width / 2) / 60) * 60;
+        // an idle deploy with no free slot adds to the target's own range
+        if (empty == 0 && from == IDLE) {
+            Slot memory t = h.slotAt(to);
+            (lower, width) = (t.tickLower, t.tickUpper - t.tickLower);
+        }
         r = Rebalance(from, to, lower, lower + width, bps, h.curatorNonce(), uint64(block.timestamp + 1 days));
     }
 
@@ -412,19 +445,29 @@ contract MandateHandler is Test {
     function settleReceipt(uint256 seed, bool prepare) public floorKept {
         uint256 n = h.receiptCount();
         if (n == 0) return;
+        seed = _mix(seed);
+        prepare = prepare || (seed >> 128) % 4 != 0;
         uint256 id = seed % n + 1;
         for (uint256 k; k < n && h.receipts(id).settled; k++) {
             id = id % n + 1;
         }
         DecisionReceipt memory rc = h.receipts(id);
         if (prepare) {
+            // two-way flow during the window, so ranges earn fees and some receipts come out positive
+            uint128 liq = StateLibrary.getLiquidity(h.poolManager(), key.toId());
+            (, int24 t) = _spot();
+            if ((seed >> 64) % 2 == 0 && liq >= 1e6 && t > -6000 && t < 6000) {
+                bool dir = (seed >> 72) % 2 == 0;
+                _roundTrips(dir, liq / 40, TickMath.getSqrtPriceAtTick(dir ? int24(-12000) : int24(12000)));
+            }
             if (block.timestamp < rc.settleAfter) vm.warp(rc.settleAfter);
             vm.roll(block.number + 1);
             _syncFeed();
         }
         vm.recordLogs();
-        try h.settleReceipt(id) {
+        try h.settleReceipt(id) returns (int256 value) {
             settlements++;
+            if (value > 0) positiveReceipts++;
             Vm.Log[] memory logs = vm.getRecordedLogs();
             for (uint256 i; i < logs.length; i++) {
                 if (logs[i].emitter != address(h) || logs[i].topics[0] != MandateHook.CuratorPaid.selector) continue;
@@ -445,8 +488,8 @@ contract MandateHandler is Test {
         }
     }
 
-    function fallbackToPassive(bool wait, bool fresh) public floorKept {
-        if (wait) _pass(3 days + 1);
+    function fallbackToPassive(uint256 seed, bool fresh) public floorKept {
+        if (_mix(seed) % 8 == 0) _pass(3 days + 1); // the long silence is rare: mostly the call is refused
         if (fresh) _syncFeed();
         try h.fallbackToPassive() {
             fallbacks++;
@@ -638,7 +681,24 @@ contract MandateInvariantTest is MoveBase {
         }
     }
 
-    /// The handler is not vacuous: a fixed script through it reaches rebalances, settlements, curator pay,
+    /// Reachability of the random campaign, logged after each run (`-vv` shows it). The only asserted floor is one that
+    /// chance cannot miss: a run with 12 or more rebalance calls executes at least one.
+    function afterInvariant() public view {
+        console2.log("rebalances / refusals", handler.rebalances(), handler.refusals());
+        console2.log("settlements / positive", handler.settlements(), handler.positiveReceipts());
+        console2.log("curator payments / fallbacks", handler.payments(), handler.fallbacks());
+        console2.log("withdrawals / with open receipts", handler.withdrawals(), handler.withdrawalsOpenReceipts());
+        console2.log(
+            "withdrawals passive / silent curator", handler.withdrawalsPassive(), handler.withdrawalsSilentCurator()
+        );
+        console2.log("withdrawals feed dead / stale", handler.withdrawalsOracleDead(), handler.withdrawalsStale());
+        console2.log("withdrawals out of band / deposits", handler.withdrawalsOutOfBand(), handler.deposits());
+        if (handler.rebalances() + handler.refusals() >= 12) {
+            assertGt(handler.rebalances(), 0, "I-6: the campaign executed no rebalance");
+        }
+    }
+
+    /// A fixed script through it reaches rebalances, settlements, curator pay,
     /// the passive fallback and withdrawals with open receipts; every invariant holds at the end.
     function test_I1toI7_handlerReachesRebalanceSettlePayAndPassive() public {
         for (uint256 i; i < 120; i++) {
@@ -649,7 +709,9 @@ contract MandateInvariantTest is MoveBase {
             handler.withdraw(seed, 1e15);
             if (i % 2 == 0) handler.settleReceipt(seed, true);
             if (i % 40 == 39) {
-                handler.fallbackToPassive(true, i % 80 == 39);
+                handler.warpOnly(40 hours, 1);
+                handler.warpOnly(40 hours, 1);
+                handler.fallbackToPassive(i, i % 80 == 39);
                 handler.redeployPassive(true);
             }
         }
@@ -661,11 +723,13 @@ contract MandateInvariantTest is MoveBase {
         assertGt(handler.settlements(), 5);
         assertGt(handler.payments(), 0);
         assertGt(handler.fallbacks(), 0);
+        assertGt(handler.redeploys(), 0);
         assertGt(handler.withdrawalsOpenReceipts(), 0);
         invariant_I1_tokenBalancesEqualIdle();
         invariant_I2_storedLiquidityAndDustMatchThePool();
         invariant_I3_AC64_everyHoldersFullBalanceCanBeWithdrawn();
         invariant_I4_curatorGetsNoTokensAndSharesOnlyThroughCuratorPaid();
+        invariant_I6_everyExecutedRebalanceWasChecked();
         invariant_I7_epochCountersWithinTheMandate();
     }
 
