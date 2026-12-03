@@ -1,25 +1,22 @@
-# Demo video script (target 4:55, hard limit 5:00)
+# Demo video script (target 4:40, hard limit 5:00)
 
-Recorded by the builder **in his own voice**. No AI voice, no text-to-speech. The format: slides that explain the hook, a short walk through the code in VS Code, the app demo, then the evidence and the close.
+Recorded by the builder **in his own voice**. No AI voice, no text-to-speech. The format: slides that explain the hook, the real code on slides, the app demo, then the evidence and the close.
 
-You need three things on screen, and you switch between them while you talk:
+You need two things on screen:
 
 | What | File | How |
 |---|---|---|
-| Slides | `docs/video/deck.html` | Open in Chrome, press **F** for full screen and **H** to hide the help line. **→** or click: next step. **←**: back. |
-| Code | VS Code with this repo | Dark theme, font size 18 or more, minimap off, sidebar closed. **Ctrl+G** jumps to a line. |
-| Demo | `docs/video/demo-for-voiceover.mp4` | 65 s, no sound, its own captions. Open in a browser tab or VLC, full screen. |
+| Slides, including the code | `docs/video/deck.html` | Open in Chrome, click the slide once, press **F** for full screen and **H** to hide the help line. **→** or click: next step. **←**: back. |
+| Demo | `docs/video/demo.mp4` (or `demo-for-voiceover.mp4`) | 65 s, no sound, its own captions. VLC full screen. |
+
+The code is on the slides: nine slides with the real lines from the repo, line numbers included, and each **→** highlights the next lines you talk about. No VS Code needed.
 
 ## Before you record (10 minutes)
 
 1. **OBS:** one scene, "Display Capture" of your main screen, plus your microphone. 1920×1080, 30 fps. Do a 10-second test and listen to it.
 2. **Close everything else.** Never open `.env`. No personal tabs, no notifications (Windows: Focus assist on).
-3. In VS Code open these tabs, in this order, so Ctrl+Tab walks through them:
-   1. `src/MandateHook.sol` (most of the walkthrough happens here)
-   2. `src/libraries/BoundsCheck.sol`
-   3. `src/libraries/ReceiptOps.sol`
-4. Open the deck on slide 1 and the demo video paused at 0:00.
-5. Read the script out loud once. Speak slower than feels natural. Short sentences.
+3. Open the deck on slide 1 and the demo video paused at 0:00.
+4. Read the script out loud once. Speak slower than feels natural. Short sentences.
 
 **One take per section is fine.** Pause OBS between sections (or record each section as its own clip and join them). Mistake? Stop, go back one slide, say the sentence again; cut it later.
 
@@ -29,119 +26,119 @@ You need three things on screen, and you switch between them while you talk:
 
 Steps in **[brackets]** are what you press or show. Text in quotes is what you say. Each **→** is one press on the slides; each press reveals the next row, box or stamp.
 
-### 1 · Hi (0:00-0:15) · slide 1
+### 1 · Hi (0:00-0:10) · slide 1
 
-> "Hey everyone, I'm Likem, and I built this solo for the hookathon. It's called Mandate. Basically, it's a Uniswap v4 hook that puts a fence around whoever manages your liquidity, and gives every move they make a receipt. Let me show you why I think that matters."
+> "Hey, I'm Likem. This is Mandate: a Uniswap v4 hook that fences in whoever manages your liquidity, and gives every move a receipt."
 
-### 2 · The problem (0:15-0:38) · slide 2
+### 2 · The problem (0:10-0:30) · slide 2
 
-> "So, more and more LPs don't manage their own positions anymore. They hand their liquidity to a curator, a vault manager, and the curator rebalances for them. Cool. But think about what that curator can actually do." **[→]**
-> "They can move your range anywhere, any time." **[→]**
-> "They can rebalance right after someone pushed the price." **[→]**
-> "And nobody ever tells you if a move was actually better than just leaving it alone." **[→]**
-> "So the whole deal is basically: just trust me." **[→ stamp]**
+> "Lots of LPs hand their liquidity to a curator now. But look what that curator can do." **[→]**
+> "Move your range anywhere." **[→]**
+> "Rebalance right after a price push." **[→]**
+> "And nobody tells you if the move beat doing nothing." **[→]**
+> "It's basically: just trust me." **[→ stamp]**
 
-### 3 · One push is enough (0:38-0:55) · slide 3
+### 3 · One push is enough (0:30-0:45) · slide 3
 
-> "And that's not just theory. Someone pushes the pool price, the rebalance runs at that bad price, they swap back. One block, done."
-> "We tested exactly that. With our guard switched off, one pushed rebalance took about five point four out of two thousand from depositors." **[→ stamp]**
-> "Depositors just ate that, and they'd never even know."
+> "Push the price, rebalance at the bad price, swap back. One block."
+> "In our test, with the guard off, that took 5.4 out of 2,000 from depositors." **[→ stamp]**
+> "And they'd never know."
 
-### 4 · What Mandate does (0:55-1:15) · slide 4
+### 4 · What Mandate does (0:45-1:02) · slide 4
 
-> "So here's Mandate. Three ideas." **[→]**
-> "One: before a move, the hook checks it against the rules. Range, width, how far it jumps, a daily budget, timing, and the pool price against Chainlink. If it's outside the rules, it just reverts." **[→]**
-> "Two: after a move, you get a Decision Receipt. An hour later anyone can settle it, and it tells you what that move made compared to doing nothing." **[→]**
-> "Three: you can always leave. Withdrawals don't touch the curator, the oracle, or any receipt." **[→ stamp]**
+> "Mandate does three things." **[→]**
+> "Before a move: check it against the rules. Break one, it reverts." **[→]**
+> "After a move: a receipt. It shows what the move made versus doing nothing." **[→]**
+> "And you can always withdraw. Nothing blocks the exit." **[→ stamp]**
 
-### 5 · What's different (1:15-1:38) · slide 5
+### 5 · What's different (1:02-1:22) · slide 5
 
-> "And here's what I think is different." **[→]**
-> "A lot of approaches judge the curator after the fact: score them, cut their fee, punish them later. But by then the bad move already happened. Mandate stops it before any liquidity moves." **[→]**
-> "Second, the curator never holds a key that can move the vault. They just sign an EIP-712 message, an intent, and anyone can submit it. The hook is the one that decides." **[→]**
-> "The rules aren't in a doc or some admin setting. They're written into the hook when the pool is deployed, and nobody can change them." **[→]**
-> "And 'was that a good move?' isn't a dashboard number. It's a receipt, on chain, for every single decision."
+> "What's different?" **[→]**
+> "Most setups judge the curator after the damage. Mandate stops the bad move before it happens." **[→]**
+> "The curator holds no key to the vault. They sign an EIP-712 intent, and anyone can send it." **[→]**
+> "The rules live in the hook, fixed at deployment." **[→]**
+> "And every decision gets an on-chain receipt, not a dashboard number."
 
-### 6 · One rebalance (1:38-1:58) · slide 6
+### 6 · One rebalance (1:22-1:37) · slide 6
 
-> "So what does one rebalance look like?" **[→]** "The curator signs the intent." **[→]** "Anyone sends it, could be a bot, could be you." **[→]** "The hook checks the signature, the nonce, all the limits, the budget, and the price." **[→]** "If everything passes, liquidity moves and a receipt opens." **[→]** "An hour later, anyone settles it." **[→]**
-> "If any one of those checks fails, the whole thing reverts. Nothing moves, not even the nonce."
+> **[→]** "Curator signs." **[→]** "Anyone sends." **[→]** "The hook checks everything." **[→]** "Liquidity moves, a receipt opens." **[→]** "An hour later, anyone settles it." **[→]** "Any check fails? Everything reverts."
 
-### 7 · The fence (skip by default) · slide 7
+### 7 · The fence (skip) · slide 7
 
-**[→ straight past it]** Only stop here if you're under time. Then: "These are the real limits on our testnet pool. Twenty percent sits in a full range floor the curator can never touch, and curator pay is off on this deployment."
+**[→ straight past it]**
 
-### 8 · The code (1:58-3:05) · slide 8, then VS Code
+### 8 · The code (1:37-2:47) · slides 8 to 17
 
-> "Alright, let's look at the hook." **[switch to VS Code, `MandateHook.sol`]**
+> "Let's look at the code." **[→ to the first code slide]**
 
-**The v4 hook part first.**
+Each **→** on a code slide highlights the next lines. Say the line, then press.
 
-**[Ctrl+G 838: `getHookPermissions`]**
-> "So this is the hook. It only uses four callbacks: before initialize, before add liquidity, before swap and before donate. No return deltas, no fee tricks. It's light on purpose."
+**Slide 9 · `getHookPermissions`** **[→]**
+> "Four callbacks. No deltas, no fee tricks. Light on purpose." **[→ next slide]**
 
-**[Ctrl+G 595: `_beforeSwap`]**
-> "Before every swap we do one thing:" **[Ctrl+G 608: `_recordOpen`]** "we save the price at the start of the block, once per block. That's what makes the price guard work: someone can push the price inside a block, but they can't move this snapshot. And the swap goes through untouched, so the pool stays routable for everyone."
+**Slide 10 · `_beforeSwap`**
+> **[→]** "Before every swap," **[→]** "we save the start-of-block price, once per block. A push can't move it." **[→]** "Then we step aside, so trading works as normal." **[→ next slide]**
 
-**[Ctrl+G 585: `_beforeDonate`]**
-> "Donations are refused, because a donation could fake a good receipt." **[Ctrl+G 574: `_beforeAddLiquidity`]** "And only the vault can add liquidity to this pool, so the hook always knows exactly what it's measuring."
+**Slide 11 · donate and add liquidity**
+> **[→]** "Donations are refused: they could fake a receipt." **[→]** "Only the vault adds liquidity." **[→ next slide]**
 
-**Then the rebalance.**
+**Slide 12 · `executeRebalance`**
+> **[→]** "Signature, nonce, deadline." **[→]** "The nonce goes up, so an intent runs once." **[→]** "Save the price," **[→]** "verify, check the limits," **[→]** "then move. Anyone can call it. Only the curator can sign." **[→ next slide]**
 
-**[Ctrl+G 392: `executeRebalance`]**
-> "Now the main thing. Anyone can call this with the curator's signed intent. We check the signature, the nonce and the deadline," **[point at `_verifyIntent`]** "then all the limits." **[point at `_checkBounds`]**
+**Slide 13 · `BoundsCheck`**
+> **[→]** "Floor: untouchable." **[→]** "Width: in range." **[→]** "Shift: not too far. Each has its own error." **[→ next slide]**
 
-**[`BoundsCheck.sol`, Ctrl+G 82, then Ctrl+G 114]**
-> "The checks are simple on purpose. The floor? Untouchable. Jump too far? Shift too large. Every limit has its own error, so you always know exactly why a move got refused."
+**Slide 14 · `_move`**
+> **[→]** "Price guard first, before anything moves." **[→]** "Then the receipt opens." **[→ next slide]**
 
-**[back to `MandateHook.sol`, Ctrl+G 423: `_move`]**
-> "And here, before any liquidity moves," **[point at line 425 `checkPriceGuard`]** "the price guard: the pool against that start-of-block price, and the start-of-block price against Chainlink. Then the liquidity moves and the receipt opens." **[point at `ReceiptOpened`]**
+**Slide 15 · `PriceGuard`**
+> **[→]** "Pool versus start of block: catches a same-block push." **[→]** "Start of block versus Chainlink: catches a held push." **[→ next slide]**
 
-**[Ctrl+G 511: `settleReceipt`, then `ReceiptOps.sol` Ctrl+G 84]**
-> "Settling a receipt: we value what the move actually did, and what the old range would have done, at the same price. The difference is the receipt. Positive, the move helped. Negative, it hurt."
+**Slide 16 · the receipt**
+> **[→]** "One price." **[→]** "What the old range would've made," **[→]** "what the move made," **[→]** "and the difference is the receipt." **[→ next slide]**
 
-**[`MandateHook.sol`, Ctrl+G 751: `withdraw`]**
-> "And withdraw. No curator, no oracle, no price guard. Your exit is always open."
+**Slide 17 · `withdraw`**
+> **[→]** "And withdraw: no curator, no oracle, no guard." **[→]** "Burn shares, get tokens. Always." **[→ next slide]**
 
-### 9 · The demo (3:05-4:12) · slide 9, then the video
+### 9 · The demo (2:47-3:55) · slide 18, then the video
 
-> "Okay, demo time. Quick note: this is running on a local fork of Unichain Sepolia. Same deployed contracts, but nothing gets broadcast." **[switch to the demo video, play]**
+> "Demo time. This is a local fork of Unichain Sepolia: real contracts, nothing broadcast." **[switch to the demo video, play]**
 
 Talk over the video, following its captions:
 
 | Caption | Say |
 |---|---|
-| 1 · Connect | "I connect a wallet." |
-| 2 · Deposit | "Price guard is green, so deposits are open. I put in some WETH, it quotes the USDC and my shares, I review, confirm, done." |
-| 3 · The rules | "Here's the mandate, read straight from the hook." |
-| 4 · Curator move / Refused | "Now I'm the curator, and I try to jump the range way too far. Boom, refused. Shift too large. Nothing was sent." |
-| 5 · Inside the fence | "Now a sensible move. Every check passes." |
+| 1 · Connect | "Connect a wallet." |
+| 2 · Deposit | "Guard's green. Deposit some WETH, review, confirm." |
+| 3 · The rules | "The mandate, read from the hook." |
+| 4 · Curator move / Refused | "As the curator, I jump way too far. Refused." |
+| 5 · Inside the fence | "A sensible move passes." |
 | 6 · Sign | "I sign it." |
-| 7 · Execute | "Anyone can run it. Simulate first, then execute, and a receipt opens." |
-| 8 · Replay attack | "What if someone sends the same signed intent again? Refused. That nonce is already used." |
-| 9-10 · Receipts / Settle | "Every move has a receipt. This one's window is over, so I settle it, and there's the result: the move versus doing nothing." |
-| 11 · Exit | "And I take half my money out. Nothing in the way." |
-| 12 · Replay | "And this is fourteen days of real mainnet swaps. Let me show you the numbers." |
+| 7 · Execute | "Anyone executes it. Receipt opens." |
+| 8 · Replay attack | "Same intent again? Refused. Nonce used." |
+| 9-10 · Receipts / Settle | "Settle an old receipt: the move versus doing nothing." |
+| 11 · Exit | "Withdraw half. No problem." |
+| 12 · Replay | "And fourteen days of real swaps." |
 
-### 10 · Attacks (4:12-4:26) · slide 10
+### 10 · Attacks (3:55-4:12) · slide 19
 
-> "We also tried to break it." **[→]** "Price push, same block or next block: refused." **[→]** "Push to fake a good receipt: refused." **[→]** "Donations: refused." **[→]** "Deposit sandwich: no profit." **[→]** "Curator goes silent: anyone can switch the vault to passive." **[→]** "And honestly, one thing it doesn't stop: a curator making lots of small moves inside the fence. That still costs depositors a bit."
+> "We tried to break it." **[→]** "Price pushes: refused." **[→]** "Faking a receipt: refused." **[→]** "Donations: refused." **[→]** "Deposit sandwich: no profit." **[→]** "Silent curator: anyone can go passive." **[→]** "One we don't stop: lots of small moves inside the fence."
 
-### 11 · Replay (4:26-4:39) · slide 11
+### 11 · Replay (4:12-4:25) · slide 20
 
-> "On fourteen days of real swaps, with a made-up curator strategy," **[→]** "the worst day with Mandate lost 12.73, versus 25.17 for the same curator without limits." **[→]** **[→]** **[→]** "And to be fair, a plain passive tight range still beat both. The vault never swaps, so some money sat idle."
+> "On real swaps," **[→]** "the worst day with Mandate lost 12.73. Without it, 25.17." **[→]** **[→]** **[→]** "To be fair, a passive tight range still won."
 
-### 12 · Limits (4:39-4:45) · slide 12
+### 12 · Limits (4:25-4:32) · slide 21
 
-> "So it's not perfect: churn inside the fence, not enough decisions yet to judge skill, curator pay is off because we found a way around its cap, and it's testnet, no audit." **[→ →  → →]**
+> "Limits: churn inside the fence, few decisions so far, curator pay is off, and it's testnet." **[→ →  → →]**
 
-### 13 · Close (4:45-4:54) · slide 13
+### 13 · Close (4:32-4:40) · slide 22
 
-> "But curators can't just do whatever anymore. Every move is fenced, every move is priced, and you can always walk away. That's Mandate. Thanks for watching!"
+> "Every move fenced. Every move priced. Exit always open. That's Mandate. Thanks!"
 
 ## If you run long
 
-Cut in this order: slide 12 (say the limits in one line on slide 11), then the `BoundsCheck.sol` stop in the code. Keep the hook callbacks: they are the part judges look for. Don't cut the A-5 "not stopped" line or the "local fork" line: both keep the video honest.
+You shouldn't need to: the script is about 530 words, which is about 3:40 of talking plus the clicks. If you still run long, press → straight through code slides 13 (`BoundsCheck`) and 15 (`PriceGuard`) and say nothing. Keep the hook callbacks (slides 9 to 11): they are the part judges look for. Don't cut the A-5 "not stopped" line or the "local fork" line: both keep the video honest.
 
 ## Facts behind the numbers
 
