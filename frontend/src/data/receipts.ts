@@ -7,19 +7,46 @@ import { readToken, type Token } from "./state";
 import { hookCall, sendCall, simulateCall } from "./tx";
 import type { PublicClient as Client, WalletClient } from "viem";
 
-/** Public RPCs cap the block span of one getLogs call. */
-export const LOG_CHUNK = 9_000n;
+/** Blocks per getLogs call: https://sepolia.unichain.org refuses a range over 1000 blocks. */
+export const LOG_CHUNK = 1_000n;
+/** getLogs calls in flight at once. */
+export const LOG_CONCURRENCY = 5;
+/** Blocks below the last scanned head that are read again, in case the chain reorganised or the node lagged. */
+export const LOG_RESCAN = 20n;
 
 type Log = { eventName: string; args: Record<string, unknown>; blockNumber: bigint; logIndex: number; transactionHash: Hex };
+type Scanned = { to: bigint; logs: Log[] };
 
+/** Logs already read, per client and hook, in memory only: polling scans just the new blocks. */
+const scanned = new WeakMap<PublicClient, Map<string, Scanned>>();
+
+/** The hook's receipt events from the deployment block to `toBlock`, oldest first. */
 export async function readHookLogs(client: PublicClient, d: Deployment, toBlock: bigint): Promise<Log[]> {
   const events = (["ReceiptOpened", "ReceiptSettled", "CuratorPaid", "RebalanceExecuted"] as const).map((name) => getAbiItem({ abi: mandateHookAbi, name }));
-  const out: Log[] = [];
-  for (let from = BigInt(d.deploymentBlock); from <= toBlock; from += LOG_CHUNK) {
-    const end = from + LOG_CHUNK - 1n < toBlock ? from + LOG_CHUNK - 1n : toBlock;
-    out.push(...((await client.getLogs({ address: d.hook, events, fromBlock: from, toBlock: end } as never)) as unknown as Log[]));
+  const byHook = scanned.get(client) ?? new Map<string, Scanned>();
+  scanned.set(client, byHook);
+  const key = `${d.hook}:${d.deploymentBlock}`;
+  const start = BigInt(d.deploymentBlock);
+  const cached = byHook.get(key);
+  let from = start;
+  if (cached) {
+    // A head behind the cache (lagging node, restarted anvil) drops what lies above it.
+    const resume = (cached.to < toBlock ? cached.to : toBlock) - LOG_RESCAN + 1n;
+    if (resume > from) from = resume;
   }
-  return out.sort((a, b) => (a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : a.blockNumber < b.blockNumber ? -1 : 1));
+  let logs = cached?.logs.filter((l) => l.blockNumber < from) ?? [];
+  while (from <= toBlock) {
+    const spans: [bigint, bigint][] = [];
+    for (; spans.length < LOG_CONCURRENCY && from <= toBlock; from += LOG_CHUNK) {
+      spans.push([from, from + LOG_CHUNK - 1n < toBlock ? from + LOG_CHUNK - 1n : toBlock]);
+    }
+    const batch = await Promise.all(spans.map(([fromBlock, end]) => client.getLogs({ address: d.hook, events, fromBlock, toBlock: end } as never)));
+    logs = logs.concat(...(batch as unknown as Log[][]));
+    logs.sort((a, b) => (a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : a.blockNumber < b.blockNumber ? -1 : 1));
+    // Kept after every batch, so a long first scan that fails part way resumes instead of starting over.
+    byHook.set(key, { to: spans[spans.length - 1][1], logs });
+  }
+  return logs;
 }
 
 export type PayReason = "pay-disabled" | "below-high-water-mark" | "paid" | "no-shares-minted";

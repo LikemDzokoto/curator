@@ -82,8 +82,10 @@ function encodeLog(l: MockLog) {
 export type Reads = Record<string, unknown>;
 
 /** Answers eth_call by function name from `reads`, and records every method asked. */
-export function node(reads: Reads = {}, opts: { logs?: MockLog[]; fail?: boolean } = {}) {
+export function node(reads: Reads = {}, opts: { logs?: MockLog[]; fail?: boolean; head?: () => number } = {}) {
   const methods: string[] = [];
+  /** The block range of every getLogs call. */
+  const spans: [number, number][] = [];
   const functions = [...mandateHookAbi, ...mandateLensAbi, ...erc20Abi, ...extsloadAbi].filter((x) => x.type === "function") as Abi;
   const transport = custom(
     {
@@ -91,10 +93,16 @@ export function node(reads: Reads = {}, opts: { logs?: MockLog[]; fail?: boolean
         methods.push(method);
         if (opts.fail) throw new Error("connect ECONNREFUSED");
         if (method === "eth_chainId") return "0x7a69";
-        if (method === "eth_blockNumber") return "0x64";
+        if (method === "eth_blockNumber") return toHex(opts.head?.() ?? 100);
         if (method === "eth_getBlockByNumber") return { number: "0xa", timestamp: "0xf4240", transactions: [] };
         if (method === "eth_getCode") return "0x6080";
-        if (method === "eth_getLogs") return (opts.logs ?? []).map(encodeLog);
+        if (method === "eth_getLogs") {
+          const { fromBlock, toBlock } = (params as { fromBlock: Hex; toBlock: Hex }[])[0];
+          const [from, to] = [Number(fromBlock), Number(toBlock)];
+          spans.push([from, to]);
+          if (to - from + 1 > 1000) throw new Error("block range greater than 1000 max");
+          return (opts.logs ?? []).filter((l) => l.block >= from && l.block <= to).map(encodeLog);
+        }
         if (method === "eth_call") {
           const data = (params as { data: Hex }[])[0].data;
           const call = decodeFunctionData({ abi: functions, data });
@@ -109,7 +117,7 @@ export function node(reads: Reads = {}, opts: { logs?: MockLog[]; fail?: boolean
     },
     { retryCount: 0 },
   );
-  return { methods, transport, client: createPublicClient({ chain: localAnvil, transport }) };
+  return { methods, spans, transport, client: createPublicClient({ chain: localAnvil, transport }) };
 }
 
 export const fileFetcher = (body: unknown = deployment, status = 200) =>

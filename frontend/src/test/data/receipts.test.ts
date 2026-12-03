@@ -1,7 +1,7 @@
 import { encodeErrorResult } from "viem";
 import { describe, expect, it } from "vitest";
 import { mandateHookAbi } from "@/abi/MandateHook";
-import { readReceipts, simulateSettle } from "@/data/receipts";
+import { LOG_RESCAN, readHookLogs, readReceipts, simulateSettle } from "@/data/receipts";
 import { deployment, mandate, node, txHash, type MockLog } from "./mock";
 
 const receipt = {
@@ -26,6 +26,28 @@ const list = async (perf: number, logs: MockLog[]) => {
 };
 
 describe("receipts", () => {
+  it("AC-3.3: logs are read in spans of at most 1000 blocks, and a later read scans only the new blocks", async () => {
+    let head = 12_500;
+    const logs = [settled(1n, 5n, 1_000), settled(2n, 6n, 1_001), settled(3n, 7n, 12_500), settled(4n, 8n, 12_900)];
+    const n = node({}, { logs, head: () => head });
+    const d = { ...usdc1, deploymentBlock: 1 };
+    const ids = async () => (await readHookLogs(n.client, d, BigInt(head))).map((l) => l.args.id);
+    expect(await ids()).toEqual([1n, 2n, 3n]);
+    expect(Math.max(...n.spans.map(([a, b]) => b - a + 1))).toBe(1000);
+    // Contiguous from the deployment block to the head: nothing skipped.
+    const sorted = [...n.spans].sort((a, b) => a[0] - b[0]);
+    expect(sorted[0][0]).toBe(1);
+    expect(sorted.at(-1)![1]).toBe(12_500);
+    sorted.slice(1).forEach(([from], i) => expect(from).toBe(sorted[i][1] + 1));
+    n.spans.length = 0;
+    head = 12_912;
+    expect(await ids()).toEqual([1n, 2n, 3n, 4n]);
+    expect(n.spans).toEqual([[12_500 - Number(LOG_RESCAN) + 1, 12_912]]);
+    // A head behind the cache drops the logs above it and repeats none.
+    head = 12_600;
+    expect(await ids()).toEqual([1n, 2n, 3n]);
+  });
+
   it("AC-3.3: actual, counterfactual and receipt in USD equal the ReceiptSettled values to the cent, with the fee growth", async () => {
     const [r] = await list(0, [settled(1n, -12_733_000n, 5, 4_803_632_400n)]);
     if (r.status !== "settled") throw new Error("not settled");

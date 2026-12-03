@@ -80,10 +80,12 @@ Drafts and prepared transactions live only in component state: unmounting discar
 | `executeCall(d, signed)` | `Call` | |
 | `readReceipts(client, d)` | `{kind:"empty"}` or `{kind:"list", receipts, cumulative, highWater}` | `open`: `settleAfter`, ranges, fee growth at open. `settled` adds `actual`, `counterfactual`, `value` (`{raw, usd, formatted}`), `loss`, `dustLimited`, `pay {reason, text, highWaterBefore, highWaterAfter, gainAboveMark, sharesMinted}`. `usd` is null if the RPC cannot serve the settlement block's state (needed only when USDC is token0) |
 | `simulateSettle(client, d, id)`, `settleReceipt(client, wallet, d, id)` | simulation; `SendResult` | `ReceiptNotReady`, `ReceiptAlreadySettled`, `UnknownReceipt`, price guard |
-| `readHookLogs(client, d, toBlock)` | receipt events since the deployment block, in 9,000-block chunks | |
+| `readHookLogs(client, d, toBlock)` | receipt events since the deployment block, in spans of `LOG_CHUNK` (1,000) blocks, `LOG_CONCURRENCY` (5) at a time. Cached in memory per client: a later read rescans only new blocks plus the last `LOG_RESCAN` (20). The first read grows with chain age (about 90 calls per day of 1 s blocks) | throws when a call fails; the next read resumes |
 | `loadReplay(fetcher?, url?)`, `parseReplay(json)` | label, `fixture`, swapCount, start, end, days, decisions, strategies, criteria, whatDidNotWork, limits | `invalid`. The label says real swaps only when the file carries the mainnet pool and block range |
 | `decodeRevertData(hex)`, `revertDataOf(error)`, `toOutcome(error)`, `describeRefusal(name, args)` | `Refusal` | never throw |
-| `format.*` | `usd`, `signedUsd`, `shares`, `tick`, `range`, `duration`, `shortAddr` | |
+| `format.*` | `usd`, `signedUsd`, `int`, `shares`, `tick`, `range`, `duration`, `shortAddr`, `tone` (positive, negative, neutral) | |
+| `refusal(name, args, raw?)`, `errorMessage(error)` | a `Refusal` built from a name and arguments; an error as one line of text | never throw |
+| Constants | `supportedChains`, `localAnvil`, `unichainSepolia`, `IDLE`, `Q96`, `MIN_TICK`, `MAX_TICK`, `divUp`, `rebalanceTypes`, `refusalAbi`, `REQUIRED_FLAGS`, `DEFAULT_SLIPPAGE_BPS`, `LOG_CHUNK`, `LOG_CONCURRENCY`, `LOG_RESCAN`, `REAL_LABEL`, `FIXTURE_LABEL` | |
 | Maths | `sqrtPriceAtTick`, `amountsForLiquidity`, `valueInToken1`, `token1InToken0`, `nav`, `navAfterPoke`, `movedBpsOf`, `depositCost`, `usdSide`, `toUsd`, `poolStateSlot`, `decodeSlot0` | |
 
 ## Refusal names a page should expect
