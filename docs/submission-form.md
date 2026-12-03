@@ -6,14 +6,13 @@ Deadline: **2026-12-04 07:59 UTC (Accra)**. Nothing here has been posted or subm
 
 - [ ] **Approve milestone 4** and **push `main`** to GitHub.
 - [ ] **Make the repo public.** On 2026-12-03 about 14:14 UTC `https://github.com/LikemDzokoto/mandate` returned 404 to an anonymous request.
-- [ ] In a private browser window, open the repo URL: `main` shows the README, `docs/video-script.md` and `script/demo-anvil.sh`.
+- [ ] In a private browser window, open the repo URL: `main` shows the README, `docs/video/video-script.md` and `script/demo-anvil.sh`.
 - [ ] Optional but wise: clone from GitHub into a short folder path and run `forge test` (commands in the README, "Build, test, deploy, demo"). A fresh clone of the final branch has not been checked; the last fresh-clone run was of commit `aa4d095`.
-- [ ] Record the video in your own voice from [video-script.md](video-script.md): under 5:00, no AI voice.
-- [ ] Upload to YouTube or Loom, viewable by anyone with the link. Check it in a private window.
-- [ ] Paste the video link where it says `VIDEO_URL_PLACEHOLDER`.
+- [x] Record the video in your own voice from [video-script.md](video/video-script.md): under 5:00, no AI voice.
+- [x] Upload to YouTube or Loom, viewable by anyone with the link. Check it in a private window.
+- [x] Paste the video link into the Demo video URL field below.
 - [ ] Check the Atrium Discord for any sponsor channel. Unless you find that Chainlink is an official UHI11 partner and decide otherwise, partner integrations stay "none".
 - [ ] Submit the form yourself. Edits afterwards go through team@atrium.academy.
-- [ ] Progress Update 2 (due Nov 30): if it was never sent and the form still accepts it, send [progress-update-2.md](progress-update-2.md).
 
 ## Fields
 
@@ -51,7 +50,7 @@ main
 
 **Demo video URL**
 
-VIDEO_URL_PLACEHOLDER
+https://www.youtube.com/watch?v=sfQIWcGMKhQ
 
 **Partner integrations**
 

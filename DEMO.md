@@ -1,6 +1,6 @@
 # Demo plan
 
-The spoken script, setup and timings are in [docs/video-script.md](docs/video-script.md) (target 4:15, limit 5:00, the builder's own voice). This page is the beat list and what was re-checked on a fresh clone on 2026-12-03.
+The spoken script, setup and timings are in [docs/video/video-script.md](docs/video/video-script.md) (target 4:15, limit 5:00, the builder's own voice). This page is the beat list and what was re-checked on a fresh clone on 2026-12-03.
 
 ## First 30 seconds
 

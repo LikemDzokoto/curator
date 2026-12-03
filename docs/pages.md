@@ -1,6 +1,6 @@
 # Pages to build
 
-The specification the pages were built from. When it was written they were not built or deployed by this submission's agents; on 2026-12-03 the operator asked for them to be built, and they now live in `frontend/src/pages/`. Every hook and function named here exists in `frontend/src`. This section is the data contract; layout and styling are the operator's choice.
+The specification the six app pages were built from. They live in `frontend/src/pages/`, and every hook and function named here exists in `frontend/src`. This section is the data contract between the pages and the data layer.
 
 ## Rules for every page
 

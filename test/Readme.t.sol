@@ -28,7 +28,7 @@ contract ReadmeTest is Test {
         assertEq(vm.split(r, "No partner integrations.").length, 2, "AC-9.2: exactly one partner line");
     }
 
-    function test_AC121_AC122_thePageSpecificationCoversSixPagesAndSaysTheyAreNotBuilt() public view {
+    function test_AC121_AC122_thePageSpecificationCoversSixPagesAndSaysWhereTheyLive() public view {
         string memory r = vm.readFile("./docs/pages.md");
         string memory id = "AC-12.1";
         _has(vm.readFile("./README.md"), "docs/pages.md", id);
@@ -40,7 +40,7 @@ contract ReadmeTest is Test {
         _has(r, "### 5. Exit", id);
         _has(r, "### 6. Replay", id);
         id = "AC-12.2";
-        _has(r, "not built or deployed by this submission's agents", id);
+        _has(r, "They live in `frontend/src/pages/`", id);
         _has(r, "Curator pay is disabled on this deployment", id);
         _has(r, "Do not claim receipts catch churn", id);
     }

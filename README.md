@@ -4,17 +4,51 @@
 
 *Deposit → a curator move refused for jumping too far → a move inside the limits checked, signed and executed → the same signed intent replayed and refused → a receipt settled against doing nothing → withdraw. Recorded on a local fork of Unichain Sepolia.*
 
+**[▶ Watch the 4-minute video](https://www.youtube.com/watch?v=sfQIWcGMKhQ)**
+
 ![Mandate: moves outside the mandate are refused, moves that pass are priced, withdrawal stays open](docs/images/hero.svg)
 
 ![forge tests: 412 passed](https://img.shields.io/badge/forge_tests-412_passed-2ea44f) ![Solidity 0.8.26](https://img.shields.io/badge/solidity-0.8.26-363636) ![Unichain Sepolia](https://img.shields.io/badge/Unichain_Sepolia-deployed-ff007a)
 
 **A Uniswap v4 hook that limits what a curator can do *before* liquidity moves, and prices every decision *after*.**
 
-> A depositor who hands liquidity to a curator cannot see what the curator is allowed to do, and cannot tell whether a rebalance beat doing nothing. Mandate fixes both on chain: **a move outside the mandate reverts**, and **every move that passes gets a Decision Receipt** measured against the position it replaced.
+> A depositor who hands liquidity to a curator cannot see what the curator is allowed to do, and cannot tell whether a rebalance did better than doing nothing. Mandate fixes both on chain: **a move outside the mandate reverts**, **a move at a pushed price reverts**, **every move that passes gets a Decision Receipt** measured against the position it replaced, and **the exit never closes**.
 
 UHI11 Hookathon, track *Active Management & Curated Liquidity*.
 
-**Live:** [mandate-eta.vercel.app](https://mandate-eta.vercel.app) (landing page and app) · **Hook:** [`0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0`](https://sepolia.uniscan.xyz/address/0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0) (Unichain Sepolia) · **Addresses:** [docs/testnet.md](docs/testnet.md) · **Demo video:** *link added at submission*
+**Live:** [mandate-eta.vercel.app](https://mandate-eta.vercel.app) (landing page and app) · **Hook:** [`0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0`](https://sepolia.uniscan.xyz/address/0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0) (Unichain Sepolia) · **Addresses:** [docs/testnet.md](docs/testnet.md) · **Demo video:** [youtube.com/watch?v=sfQIWcGMKhQ](https://www.youtube.com/watch?v=sfQIWcGMKhQ)
+
+## The problem
+
+More and more LPs hand their liquidity to a curator who rebalances it for them. Today that runs on trust:
+
+1. **The curator can move anything, anywhere, any time.** Nothing on chain limits how far, how often or how much.
+2. **A rebalance can run at a pushed price.** Someone moves the pool price, the rebalance executes at the bad price, they swap back, all in one block. Measured in this repo with the price guard switched off: **one same-block push costs depositors 5.4067 of 2000.**
+3. **Whoever holds the curator key can move the funds.** A leaked or rogue key is a loss.
+4. **Nobody measures whether a move helped.** A rebalance that locked in a loss looks the same as one that earned money.
+5. **The rules can change, and the exit can close.** An admin setting, an upgrade, a paused vault or a vanished curator leaves depositors stuck.
+
+## How Mandate fixes it
+
+Each fix is enforced by the hook itself, and each one has a test or an on-chain check behind it.
+
+| Problem | What Mandate does | Where | Proof |
+|---|---|---|---|
+| 1. Unlimited moves | Every move is checked against a mandate fixed at deployment: the floor, the range width, how far a range may shift, a daily value budget, the number and spacing of moves. A move outside any of them **reverts with its own error** before the pool is touched. | `BoundsCheck.checkMove`, `executeRebalance` | Malicious curator held to 40%, 32%, 32% of NAV per epoch; a larger shift and a fifth move refused (A-8). The video shows a live refusal. |
+| 2. Pushed price | `beforeSwap` records the pool price at the **start of the block**, once per block. A move, a deposit or a settlement is refused unless spot is within 150 ticks of that snapshot **and** the snapshot is within 150 ticks of **Chainlink**. A same-block push fails the first check; a push held into the next block fails the second. | `_beforeSwap`, `_recordOpen`, `PriceGuard.check` | A-1 and A-2: **refused** (5.4067 lost without the guard). |
+| 3. Key risk | The curator **never holds funds and has no role that moves them**. They sign one **EIP-712 intent per move** (from slot, to slot, ticks, share, nonce, deadline; EOA or ERC-1271). Anyone can submit it; the nonce makes it single-use. | `_verifyIntent`, `IntentSig` | Replaying a used intent is refused (`BadNonce`), shown in the video. Invariant: the curator holds no pool tokens. |
+| 4. No measurement | Every executed move opens a **Decision Receipt**. After one hour anyone settles it: what the new position earned **minus what the old position would have earned untouched**, both valued at the guarded block-open price, with fees read from the pool's own fee growth. Donations are refused and settlement runs behind the price guard, so the number can't be pushed up. | `ReceiptOps`, `settleReceipt`, `_beforeDonate` | Do-nothing fees match a real position in a twin pool within 1 wei (fuzz). A-3 and A-7: **refused**. |
+| 5. Rules and exit | No setter, no owner, no upgrade. `withdraw` reads no curator, no oracle, no guard and no pause. If the curator goes silent for 3 days, **anyone** switches the vault to passive. | constructor, `withdraw`, `fallbackToPassive` | Invariant: every holder can withdraw at any point. A-8 silent curator: anyone falls back. |
+
+**What it does not fix:** a curator making many small moves *inside* the limits still costs depositors about 3 bps, and receipts understate it (A-5). Curator pay is switched off on the deployment because its cap can be bypassed. Details in [Honest limits](#honest-limits).
+
+## What's different
+
+- **It refuses the move; it doesn't grade it later.** Accountability is usually applied after the damage: a score, a slashed fee, a lower ranking. In Mandate the bad move never executes, because the checks run in the same transaction, before any liquidity leaves its range.
+- **Signed intents instead of an operator key.** Authority is one EIP-712 signature per move, with a nonce and a deadline, not a standing permission. The executor can be anyone and needs no trust.
+- **One reference price for both the gate and the receipt.** The block-open snapshot, cross-checked against Chainlink, decides whether a move may run *and* is the price its receipt is valued at. Pushing the price can't pass a move, and it can't flatter that move's receipt either.
+- **The benchmark is the curator's own previous position.** The receipt compares the move with doing nothing, computed from the pool's own fee growth, not with an index, a TWAP or a reference vault.
+- **Tested on real flow.** On 88,759 real mainnet swaps over 14 days, the same synthetic curator lost **12.73 on its worst day with the mandate, against 25.17 without it**, and the mandate refused 3 of its moves ([Replay](#replay-of-real-swaps)). A plain passive tight range still finished higher; the replay says so.
 
 ## Check it yourself (no wallet, no keys)
 
@@ -25,12 +59,6 @@ UHI11 Hookathon, track *Active Management & Curated Liquidity*.
 | 3. The live hook | `cast call 0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0 "receiptCount()(uint64)" --rpc-url https://sepolia.unichain.org` | Receipts opened on testnet |
 
 Setup: [Build, test, deploy, demo](#build-test-deploy-demo).
-
-## The problem
-
-Curated liquidity runs on trust. The depositor learns what the curator did only after it happened, and a rebalance that locked in a loss looks the same as one that earned it back.
-
-Measured in this repo: with the price guard switched off in a test, **one same-block price push costs depositors 5.4067 of 2000**. With the guard on, the rebalance is refused.
 
 ## The mechanism
 
@@ -96,8 +124,7 @@ Real hook, pool and swaps in Foundry; test tokens and a mock oracle; 1000 + 1000
 
 ![Attack scoreboard](docs/images/attacks.svg)
 
-<details>
-<summary>The same results as a table, with numbers</summary>
+The same results as a table, with numbers
 
 | Attack | Outcome |
 |---|---|
@@ -111,7 +138,7 @@ Real hook, pool and swaps in Foundry; test tokens and a mock oracle; 1000 + 1000
 | A-8 silent curator | Anyone falls back; three depositors exit 1 to 3 wei short of fair value |
 | A-8 malicious curator | **Movement bounded** per epoch (40%, 32%, 32% of NAV); a larger shift and a fifth move refused. Bounds movement, not loss |
 
-</details>
+
 
 Pay-related tests set `perfFeeBps` 1000; the deployment uses 0.
 
@@ -242,7 +269,5 @@ The first compile takes several minutes. Local chain demo: start `anvil`, then `
 - No code was copied from workshops, curriculum, other hackathon projects or past projects.
 
 ## Partner integrations
-
-No partner integrations.
 
 Chainlink is used only as an oracle dependency: the ETH/USD feed `0xd9c93081210dFc33326B2af4C2c11848095E6a9a`, read through `latestRoundData` in `src/libraries/PriceGuard.sol` (interface: `src/interfaces/AggregatorV3Interface.sol`).
