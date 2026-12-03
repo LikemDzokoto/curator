@@ -10,9 +10,11 @@
 
 UHI11 Hookathon, track *Active Management & Curated Liquidity*. Solo build by Likem Dzokoto, Project ID **HK-UHI11-1322**.
 
-**Live:** [mandate-eta.vercel.app](https://mandate-eta.vercel.app) (early frontend) · **Hook:** [`0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0`](https://sepolia.uniscan.xyz/address/0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0) (Unichain Sepolia) · **Addresses:** [docs/testnet.md](docs/testnet.md) · **Demo video:** *link added at submission*
+**Live:** [mandate-eta.vercel.app](https://mandate-eta.vercel.app) (landing page and app) · **Hook:** [`0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0`](https://sepolia.uniscan.xyz/address/0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0) (Unichain Sepolia) · **Addresses:** [docs/testnet.md](docs/testnet.md) · **Demo video:** *link added at submission*
 
-<!-- dashboard screenshot goes here -->
+![The Mandate app on Unichain Sepolia: landing page, a refused move, the live pool, receipts, the 14-day replay and exit](docs/media/demo.gif)
+
+*Screen recording of the app reading live testnet state (no wallet connected). [MP4 version](docs/media/demo.mp4).*
 
 ## Check it yourself (no wallet, no keys)
 
