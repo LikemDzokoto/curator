@@ -34,6 +34,15 @@ struct Slot {
 /// @notice Per-epoch track record (spec 10). `navPerShare*` are at the guarded valuation price, 1e18 scale (zero until
 /// the epoch's first checkpoint); `maxDrawdownBps` is the largest (peak - current) / peak seen at a checkpoint,
 /// rounded down; `receiptsSettled` is filled by settlement (ticket 19).
+/// @notice The lifetime fee budget of curator pay (ADR 0011). `fees0` and `fees1` are every fee the vault's slots ever
+/// collected (dust fees are not counted; the sums saturate); `paidFee` is the fee value, in token1 units, that curator
+/// pay has already minted shares for.
+struct FeeBudget {
+    uint256 fees0;
+    uint256 fees1;
+    uint256 paidFee;
+}
+
 struct EpochStats {
     uint16 rebalances; // successful rebalances in this epoch
     uint32 movedBps; // sum of value moved in this epoch, bps of NAV
@@ -61,7 +70,7 @@ struct Rebalance {
 
 /// @notice A Decision Receipt (spec 9.2), opened inside the rebalance unlock and settled by ticket 19. Field order is
 /// the spec's, except `settled`, which sits in the first storage word (28 bytes of times and ticks plus the flag) so
-/// the struct packs into 10 words. No value is stored at opening: settlement (`ReceiptOps`) computes it from `fg*` (fee
+/// the struct packs into 9 words. No value is stored at opening: settlement (`ReceiptOps`) computes it from `fg*` (fee
 /// growth inside each range right after the move) and `lOld`/`lNew`, and fills `dustLimited` and `value`. For an IDLE move `oldLower == oldUpper == 0`, `lOld == 0` and
 /// `idleOld0/1` hold the idle amounts deployed.
 struct Receipt {
