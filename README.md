@@ -311,11 +311,15 @@ Needs [Foundry](https://getfoundry.sh) (built with forge 1.10.1) and git. Native
 ```
 # Windows (Git Bash): the long-path flag is required for the nested submodules
 git -c core.longpaths=true clone --recurse-submodules https://github.com/LikemDzokoto/mandate.git
+```
+
+```
 # Linux and macOS
 git clone --recurse-submodules https://github.com/LikemDzokoto/mandate.git
+```
 
+```
 cd mandate
-git checkout <submission branch, if not the default>
 git -c core.longpaths=true submodule update --init --recursive
 export PATH="$PATH:$HOME/.foundry/bin"
 forge build --sizes
@@ -331,7 +335,7 @@ Demo, no chain and no keys: `forge script script/Demo.s.sol` (the whole flow wit
 - **Zenith** (UHI11, [github.com/Dydex/zenith](https://github.com/Dydex/zenith)). Its public write-up shaped design lessons used here: record the block-open price on the hook's own actions too, deposits pro-rata in kind (its deposit-sandwich finding), poke before share accounting, place what fits when a one-sided position goes full range. It also names a range-aware counterfactual as an open problem. As read on 2026-12-01: Zenith asks what a curator should be paid; Mandate decides what a curator is allowed to do before liquidity moves, and prices each decision against its own do-nothing range.
 - **CuratedLP** (ETHGlobal): a v4 hook vault with a rate-limited, fee-bounded curator and per-rebalance performance logs, as noted in our pre-build research (not re-verified). Mandate adds signed intents and a counterfactual-priced receipt per decision.
 - Also named in the course material as neighbouring work: Hindsight and IRF (settling after the trade), LPDAO, Lime, Axiom, Hookr, and Bunni (share-accounting rounding as a risk to test). The track's Workshop 9 framing, "pair automation with accountability", set the problem.
-- **Libraries (dependencies):** Uniswap [v4-core](https://github.com/Uniswap/v4-core) and [v4-periphery](https://github.com/Uniswap/v4-periphery), [OpenZeppelin uniswap-hooks](https://github.com/OpenZeppelin/uniswap-hooks) v1.2.1 (`BaseHook`, `CurrencySettler`) and OpenZeppelin Contracts, [forge-std](https://github.com/foundry-rs/forge-std), solmate (tests). Frontend: viem, wagmi, TanStack Query, React, shadcn/ui components. Pinned commits: [docs/decisions.md](docs/decisions.md).
+- **Libraries (dependencies):** Uniswap [v4-core](https://github.com/Uniswap/v4-core) and [v4-periphery](https://github.com/Uniswap/v4-periphery), [OpenZeppelin uniswap-hooks](https://github.com/OpenZeppelin/uniswap-hooks) v1.2.1 (`BaseHook`, `CurrencySettler`) and OpenZeppelin Contracts, [forge-std](https://github.com/foundry-rs/forge-std), solmate (tests). Frontend: viem, wagmi, TanStack Query, React, shadcn/ui components, Radix UI, Recharts, Lucide, class-variance-authority, clsx, tailwind-merge, the Geist fonts (Fontsource). Frontend tooling: Vite, TypeScript, Tailwind CSS, Vitest, jsdom, Testing Library, playwright-core. Replay (Python, `evidence/requirements.txt`): requests, pandas, NumPy, Matplotlib. Pinned commits: [docs/decisions.md](docs/decisions.md).
 - **Derived code:** `frontend/src/data/math.ts` ports `getSqrtPriceAtTick` and the amount deltas from Uniswap v4-core `TickMath` and `SqrtPriceMath` (MIT) to TypeScript. `script/DemoRouter.sol` (demo swaps only) follows the unlock, swap, settle and take shape of v4-core's test router `PoolSwapTest`; the code is written for this repo.
 - `frontend/src/components/ui/` is [shadcn/ui](https://ui.shadcn.com) component source added into the repo as that library is meant to be used (MIT).
 - No code was copied from workshops, curriculum, Zenith, other hackathon projects or past projects.
