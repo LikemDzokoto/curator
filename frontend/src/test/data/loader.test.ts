@@ -41,6 +41,11 @@ describe("deployment loader and ABIs", () => {
     }
   });
 
+  it("AC-11.1: a 1301 file with a placeholder pool id and the extra fields loads", () => {
+    const file = { ...testnet, poolId: "<32-byte pool id>", usdc: testnet.currency0, weth: testnet.currency1, aggregator: testnet.lens, initializer: testnet.curator, oracleInverted: true };
+    expect(parseDeployment(1301, file)).toMatchObject({ kind: "ok", deployment: file });
+  });
+
   it("AC-11.2: missing, bad address, other chain and unsupported chain each name the state and reason", async () => {
     expect(await loadDeployment(1301, fileFetcher(null, 404))).toEqual({ kind: "missing", chainId: 1301 });
     expect(parseDeployment(31337, { ...deployment, lens: "0x12" })).toMatchObject({ kind: "invalid", reason: "lens is not an address" });
@@ -73,6 +78,8 @@ describe("overview, receipts and mandate reads", () => {
     expect(r.permissions).toMatchObject({ bits: "0x28A0", matches: true });
     expect(permissionFlags(r.hook).flags).toEqual(["beforeInitialize", "beforeAddLiquidity", "beforeSwap", "beforeDonate"]);
     expect(r.latestReceipt).toMatchObject({ id: 2n, status: "open", settleAfter: 3700n });
+    // A placeholder in the file changes nothing: the pool id comes from hook.poolKey().
+    expect(await readOverview(n.client, { ...deployment, poolId: "<placeholder>" })).toMatchObject({ kind: "ready", poolId });
   });
 
   it("AC-1.2: an RPC that fails every request gives the overview hook an error with retry and no values", async () => {

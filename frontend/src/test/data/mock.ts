@@ -32,7 +32,7 @@ export const mandate = {
 /** Pool at tick 0, slot 1 centred on 0. */
 export function state(over: Partial<VaultState> = {}): VaultState {
   return {
-    blockNumber: 10n, timestamp: 1_000_000n, chainId: 31337, mandate,
+    blockNumber: 10n, timestamp: 1_000_000n, chainId: 31337, poolId: deployment.poolId as Hex, mandate,
     token0: { address: deployment.currency0, symbol: "mUSDC", decimals: 6 },
     token1: { address: deployment.currency1, symbol: "mWETH", decimals: 18 },
     nav: 0n, navPerShare: 0n, totalSupply: 10n ** 18n, shareBalance: null,
@@ -55,6 +55,7 @@ export function state(over: Partial<VaultState> = {}): VaultState {
 export function vaultReads(): Reads {
   const s = state();
   return {
+    poolKey: { currency0: deployment.currency0, currency1: deployment.currency1, fee: 3000, tickSpacing: 60, hooks: deployment.hook },
     mandate: s.mandate, symbol: "mUSDC", decimals: 6, nav: 0n, navPerShare: 0n, totalSupply: s.totalSupply, slots: s.slots,
     idle0: s.idle0, idle1: s.idle1, extsload: `0x${s.sqrtPriceX96.toString(16).padStart(64, "0")}`, openTick: 0, openBlock: 1n,
     oracleTick: 0, curatorNonce: 0n, lastRebalanceAt: 0n, lastCuratorActionAt: 0n, startTime: 0n, openReceipts: 0, passive: false,

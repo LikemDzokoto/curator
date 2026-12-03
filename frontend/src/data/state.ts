@@ -14,6 +14,8 @@ export type VaultState = {
   blockNumber: bigint;
   timestamp: bigint;
   chainId: number;
+  /** Derived from hook.poolKey(). */
+  poolId: Hex;
   mandate: MandateRead["mandate"];
   token0: Token;
   token1: Token;
@@ -57,6 +59,20 @@ export type VaultState = {
 export const poolStateSlot = (poolId: Hex) =>
   keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "uint256" }], [poolId, 6n]));
 
+export type PoolKey = { currency0: Address; currency1: Address; fee: number; tickSpacing: number; hooks: Address };
+
+export const poolIdOf = (k: PoolKey) =>
+  keccak256(
+    encodeAbiParameters(
+      [{ type: "address" }, { type: "address" }, { type: "uint24" }, { type: "int24" }, { type: "address" }],
+      [k.currency0, k.currency1, k.fee, k.tickSpacing, k.hooks],
+    ),
+  );
+
+/** The pool the hook is bound to, derived from hook.poolKey(). The deployment file's poolId is never used to read. */
+export const readPoolId = async (client: PublicClient, hook: Address, blockNumber?: bigint) =>
+  poolIdOf((await client.readContract({ address: hook, abi: mandateHookAbi, functionName: "poolKey", blockNumber } as never)) as PoolKey);
+
 export function decodeSlot0(word: Hex): { sqrtPriceX96: bigint; tick: number } {
   const v = BigInt(word);
   return { sqrtPriceX96: v & ((1n << 160n) - 1n), tick: Number(BigInt.asIntN(24, v >> 160n)) };
@@ -79,6 +95,7 @@ export async function readVaultState(client: PublicClient, d: Deployment, accoun
   const lens = <T,>(functionName: string) =>
     client.readContract({ address: d.lens, abi: mandateLensAbi, functionName, blockNumber } as never) as Promise<T>;
 
+  const poolId = readPoolId(client, d.hook, blockNumber);
   const [
     chainId, mandate, token0, token1, nav, navPerShare, totalSupply, shareBalance, slots, idle0, idle1, word, openTick,
     openBlock, oracle, curatorNonce, lastRebalanceAt, lastCuratorActionAt, startTime, openReceipts, passive,
@@ -95,7 +112,7 @@ export async function readVaultState(client: PublicClient, d: Deployment, accoun
     lens<readonly SlotState[]>("slots"),
     hook<bigint>("idle0"),
     hook<bigint>("idle1"),
-    client.readContract({ address: d.poolManager, abi: extsloadAbi, functionName: "extsload", args: [poolStateSlot(d.poolId as Hex)], blockNumber } as never) as Promise<Hex>,
+    poolId.then((id) => client.readContract({ address: d.poolManager, abi: extsloadAbi, functionName: "extsload", args: [poolStateSlot(id)], blockNumber } as never) as Promise<Hex>),
     hook<number>("openTick"),
     hook<bigint>("openBlock"),
     lens<number>("oracleTick").then((tick) => ({ kind: "ok" as const, tick })).catch(toOutcome),
@@ -117,7 +134,7 @@ export async function readVaultState(client: PublicClient, d: Deployment, accoun
   const epoch = await hook<VaultState["epoch"]>("epochStats", [currentEpoch]);
   const { sqrtPriceX96, tick } = decodeSlot0(word);
   return {
-    blockNumber, timestamp: block.timestamp, chainId, mandate, token0, token1, nav, navPerShare, totalSupply, shareBalance,
+    blockNumber, timestamp: block.timestamp, chainId, poolId: await poolId, mandate, token0, token1, nav, navPerShare, totalSupply, shareBalance,
     slots: slots.map((s) => ({ tickLower: s.tickLower, tickUpper: s.tickUpper, liquidity: s.liquidity })),
     idle0, idle1, pendingFees0: fees[0], pendingFees1: fees[1], poolTick: tick, sqrtPriceX96, openTick, openBlock, oracle,
     curatorNonce, lastRebalanceAt, lastCuratorActionAt, startTime, openReceipts, passive, needsRedeploy,

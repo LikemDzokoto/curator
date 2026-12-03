@@ -2,7 +2,7 @@
 export * from "./math";
 export * from "./errors";
 export * from "./tx";
-export { readVaultState, readToken, navAfterPoke, poolStateSlot, decodeSlot0, type VaultState, type Token } from "./state";
+export { readVaultState, readToken, navAfterPoke, poolStateSlot, decodeSlot0, poolIdOf, readPoolId, type PoolKey, type VaultState, type Token } from "./state";
 export * from "./mandate";
 export { buildDeposit, depositCost, prepareDeposit, prepareWithdraw, readWallet, guardStatus, fallbackStatus, pokeCall, fallbackCall, redeployCall, DEFAULT_SLIPPAGE_BPS, type Wallet, type DepositInput, type PreparedDeposit, type PreparedWithdraw, type InputError } from "./vault";
 export * from "./curator";

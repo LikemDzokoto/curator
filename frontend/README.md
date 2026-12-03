@@ -15,7 +15,7 @@ Everything the pages need is exported from `@/data`: plain TypeScript functions 
 
 - Wrap the app in `WagmiProvider` (config with `supportedChains` and one transport per chain) and `QueryClientProvider`.
 - `chainId` is `31337` (anvil) or `1301` (Unichain Sepolia). `selectChain(import.meta.env.VITE_CHAIN_ID)` and `rpcUrl(chain, import.meta.env.VITE_RPC_URL)` give both.
-- Addresses come from `../deployments/<chainId>.json`, served at `/deployments/<chainId>.json` by `vite.config.ts` (copied into `dist/` on build). Required: `chainId, hook, lens, poolManager, currency0, currency1, curator, poolId, deploymentBlock`. `usdc` names the dollar token.
+- Addresses come from `../deployments/<chainId>.json`, served at `/deployments/<chainId>.json` by `vite.config.ts` (copied into `dist/` on build). Required: `chainId, hook, lens, poolManager, currency0, currency1, curator, poolId, deploymentBlock`. `usdc` names the dollar token; extra fields (`weth`, `aggregator`, `initializer`, `oracleInverted`) are accepted. `poolId` may be a placeholder: every read derives the pool id from `hook.poolKey()` (`readVaultState().poolId`, `readOverview().poolId`), and only a real 32-byte value in the file is cross-checked.
 - `evidence/results.json` is served at `/evidence/results.json` the same way.
 - Amounts are `bigint` raw token units (use `parseUnits` and `formatUnits` with `token0.decimals` and `token1.decimals`). Shares have 18 decimals.
 
@@ -59,6 +59,7 @@ Drafts and prepared transactions live only in component state: unmounting discar
 | `describeMandate(mandate, chainId)` | `[{field, value, text}]`, one per stored field | with `perfFeeBps` 0 says pay is disabled; on 31337 says the feed is a mock |
 | `permissionFlags(hook)` | `{bits, flags}` | |
 | `readVaultState(client, d, account?, blockNumber?)` | `VaultState`: nav, navPerShare (lens), supply, shares, slots, idle, pendingFees, poolTick, openTick, oracle, curatorNonce, openReceipts, passive, perfFeeBps, feeBudget, cumulativeReceipts, highWater, epoch stats, tokens | `nav` is in token1 raw units |
+| `readPoolId(client, hook)`, `poolIdOf(poolKey)` | the bound pool id | |
 | `readToken(client, address)` | `{address, symbol, decimals}` | |
 | `readWallet(client, d, account)` | balances and allowances to the hook | |
 | `guardStatus(state)` | `{ok, distance, band}` or `{ok:false, reason}` | |

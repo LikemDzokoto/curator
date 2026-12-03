@@ -41,7 +41,7 @@ export async function readMandate(client: Pick<PublicClient, "getChainId" | "get
   try {
     const chainId = await client.getChainId();
     if (chainId !== expectedChainId) return { kind: "wrong-chain", expected: expectedChainId, actual: chainId };
-    const blockNumber = await client.getBlockNumber();
+    const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
     const code = await client.getCode({ address: hook, blockNumber });
     if (!code || code === "0x") return { kind: "no-contract", hook, blockNumber };
     const mandate = await client.readContract({ address: hook, abi: mandateHookAbi, functionName: "mandate", blockNumber });

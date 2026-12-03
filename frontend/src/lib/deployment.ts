@@ -10,6 +10,7 @@ export type Deployment = {
   currency0: Address;
   currency1: Address;
   curator: Address;
+  /** May be a placeholder (the commit scan refuses 32-byte values): the pool id in use is derived from hook.poolKey(). */
   poolId: string;
   deploymentBlock: number;
 };
@@ -35,7 +36,7 @@ export function parseDeployment(chainId: number, json: unknown): DeploymentResul
     if (typeof o[f] !== "string" || !isAddress(o[f] as string)) return { kind: "invalid", chainId, reason: `${f} is not an address` };
   }
   if (o.chainId !== chainId) return { kind: "invalid", chainId, reason: `chainId in the file is ${String(o.chainId)}, expected ${chainId}` };
-  if (typeof o.poolId !== "string" || !/^0x[0-9a-fA-F]+$/.test(o.poolId)) return { kind: "invalid", chainId, reason: "poolId is not a hex value" };
+  if (typeof o.poolId !== "string") return { kind: "invalid", chainId, reason: "poolId is missing" };
   if (typeof o.deploymentBlock !== "number") return { kind: "invalid", chainId, reason: "deploymentBlock is missing" };
   return { kind: "ok", deployment: o as unknown as Deployment };
 }

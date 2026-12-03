@@ -1,10 +1,10 @@
-import { encodeAbiParameters, keccak256, type Hex, type PublicClient } from "viem";
-import { mandateHookAbi } from "@/abi/MandateHook";
+import type { Hex, PublicClient } from "viem";
 import type { Deployment } from "@/lib/deployment";
 import { permissionFlags, readMandate, type MandateRead } from "@/lib/mandate";
 import { errorMessage } from "./errors";
 import { describeMandate, type MandateLine } from "./mandate";
 import { readReceipts, type Receipt } from "./receipts";
+import { readPoolId } from "./state";
 
 export const REQUIRED_FLAGS = "0x28A0";
 
@@ -31,16 +31,9 @@ export async function readOverview(client: PublicClient, d: Deployment): Promise
   const m = await readMandate(client, d.hook, d.chainId);
   if (m.kind !== "ok") return m;
   try {
-    const key = (await client.readContract({ address: d.hook, abi: mandateHookAbi, functionName: "poolKey" })) as {
-      currency0: Hex; currency1: Hex; fee: number; tickSpacing: number; hooks: Hex;
-    };
-    const poolId = keccak256(
-      encodeAbiParameters(
-        [{ type: "address" }, { type: "address" }, { type: "uint24" }, { type: "int24" }, { type: "address" }],
-        [key.currency0, key.currency1, key.fee, key.tickSpacing, key.hooks],
-      ),
-    );
-    if (poolId.toLowerCase() !== d.poolId.toLowerCase()) return { kind: "wrong-pool", reason: `The hook is bound to pool ${poolId}, the deployment file says ${d.poolId}` };
+    const poolId = await readPoolId(client, d.hook);
+    // The file may carry a placeholder pool id; only a real 32-byte value is cross-checked.
+    if (/^0x[0-9a-fA-F]{64}$/.test(d.poolId) && poolId.toLowerCase() !== d.poolId.toLowerCase()) return { kind: "wrong-pool", reason: `The hook is bound to pool ${poolId}, the deployment file says ${d.poolId}` };
     const receipts = await readReceipts(client, d);
     const permissions = permissionFlags(d.hook);
     return {

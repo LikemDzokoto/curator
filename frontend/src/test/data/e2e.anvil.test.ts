@@ -18,7 +18,7 @@ import {
 import { useVault } from "@/data/hooks";
 import { readOverview } from "@/data/overview";
 import { readReceipts, settleReceipt, simulateSettle } from "@/data/receipts";
-import { poolStateSlot, readVaultState } from "@/data/state";
+import { poolStateSlot, readPoolId, readVaultState } from "@/data/state";
 import { hookCall, readTxResult, sendCall, simulateCall, type TxResult } from "@/data/tx";
 import { prepareDeposit, prepareWithdraw } from "@/data/vault";
 import { localAnvil } from "@/lib/chains";
@@ -84,7 +84,8 @@ describe.skipIf(!process.env.ANVIL_E2E)("data layer on anvil", () => {
   beforeAll(() => {
     const file = parseDeployment(31337, JSON.parse(readFileSync(resolve(__dirname, "../../../../deployments/31337.json"), "utf8")));
     if (file.kind !== "ok") throw new Error(JSON.stringify(file));
-    d = file.deployment as typeof d;
+    // A placeholder pool id, as in the committed testnet file: every read derives it from hook.poolKey().
+    d = { ...(file.deployment as typeof d), poolId: "<placeholder>" };
   });
 
   it("AC-2.5: a prepared deposit of 1 WETH and the matching USDC mints shares with no typed-data or message signature", async () => {
@@ -101,7 +102,7 @@ describe.skipIf(!process.env.ANVIL_E2E)("data layer on anvil", () => {
   }, 60_000);
 
   it("AC-11.3: the vault hook equals direct contract reads at the same block", async () => {
-    const blockNumber = await client.getBlockNumber();
+    const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
     const { result } = renderHook(() => useVault({ chainId: 31337, fetcher: fileFetcher(d), account: me, blockNumber }), {
       wrapper: wrapper(wagmiConfig(transport as never)),
     });
@@ -114,7 +115,7 @@ describe.skipIf(!process.env.ANVIL_E2E)("data layer on anvil", () => {
     expect(v.shareBalance).toBe(await hook("balanceOf", [me]));
     expect(v.totalSupply).toBe(await hook("totalSupply"));
     expect(v.slots).toEqual(await lens("slots"));
-    const spot = await client.readContract({ address: d.poolManager, abi: extsloadAbi, functionName: "extsload", args: [poolStateSlot(d.poolId as `0x${string}`) as never], blockNumber } as never);
+    const spot = await client.readContract({ address: d.poolManager, abi: extsloadAbi, functionName: "extsload", args: [poolStateSlot(await readPoolId(client, d.hook)) as never], blockNumber } as never);
     expect(v.poolTick).toBe(Number(BigInt.asIntN(24, BigInt(spot as unknown as string) >> 160n)));
     expect(v.oracle).toEqual({ kind: "ok", tick: await lens("oracleTick") });
     expect(v.curatorNonce).toBe(await hook("curatorNonce"));
@@ -184,10 +185,10 @@ describe.skipIf(!process.env.ANVIL_E2E)("data layer on anvil", () => {
     const intent: RebalanceIntent = { fromSlot: 1, toSlot: 2, tickLower: slot.tickLower + 1200, tickUpper: slot.tickUpper + 1260, moveBps: 1000, nonce: s.curatorNonce, deadline: s.timestamp + 86_400n };
     expect(await preCheckRebalance(client, d, intent)).toMatchObject({ failed: { name: "ShiftTooLarge", limit: 1200n, attempted: 1230n } });
     const signature = await curator.signTypedData({ account: curator.account!, ...rebalanceTypedData(d, intent) });
-    const block = await client.getBlockNumber();
+    const block = await client.getBlockNumber({ cacheTime: 0 });
     expect(await simulateRebalance(client, d, { chainId: d.chainId, hook: d.hook, intent, signature })).toMatchObject({ kind: "refused", name: "ShiftTooLarge", limit: 1200n, attempted: 1230n });
     expect(await executeRebalance(client, stranger, d, { chainId: d.chainId, hook: d.hook, intent, signature })).toMatchObject({ kind: "refused", name: "ShiftTooLarge" });
-    expect(await client.getBlockNumber()).toBe(block);
+    expect(await client.getBlockNumber({ cacheTime: 0 })).toBe(block);
     // The first signature again: its nonce is spent.
     expect(await simulateRebalance(client, d, first)).toMatchObject({ kind: "refused", name: "BadNonce" });
   }, 60_000);

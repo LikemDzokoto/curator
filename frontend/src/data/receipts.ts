@@ -103,7 +103,8 @@ const money = (raw: bigint, usd: number | null): Money => {
 
 /** All receipts, from receiptCount, receipts(id) and the logs since the deployment block. Public client only. */
 export async function readReceipts(client: PublicClient, d: Deployment): Promise<Receipts> {
-  const blockNumber = await client.getBlockNumber();
+  // cacheTime 0: viem otherwise reuses a head block for a polling interval, which would hide a just-mined settlement.
+  const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
   const hook = <T,>(functionName: string, args: readonly unknown[] = [], at = blockNumber) =>
     client.readContract({ address: d.hook, abi: mandateHookAbi, functionName, args, blockNumber: at } as never) as Promise<T>;
   const count = await hook<bigint>("receiptCount");
