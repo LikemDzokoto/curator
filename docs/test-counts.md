@@ -5,12 +5,12 @@ Category by name: `testFuzz_` is fuzz, `invariant_` is invariant, `test_attack_`
 
 | Suite | Count |
 |---|---|
-| Unit | 371 |
+| Unit | 374 |
 | Fuzz | 23 |
 | Invariant | 7 properties, run as 1 campaign (forge counts it as 1 test) |
 | Attack | 14 |
 
-Forge's total is 409 (371 + 23 + 14 + 1).
+Forge's total is 412 passing (374 + 23 + 14 + 1), plus 1 skipped: the opt-in read-only fork test in test/Testnet.t.sol (`TESTNET_RPC_URL`).
 
 ## Per file
 
@@ -39,8 +39,10 @@ Forge's total is 409 (371 + 23 + 14 + 1).
 | test/Mandate.Track.t.sol | 17 | 1 | 0 | 0 |
 | test/Mandate.Vault.t.sol | 17 | 2 | 0 | 0 |
 | test/Mandate.Withdraw.t.sol | 18 | 3 | 0 | 0 |
+| test/Readme.t.sol | 2 | 0 | 0 | 0 |
+| test/Testnet.t.sol | 1 | 0 | 0 | 0 |
 | test/invariant/Mandate.invariant.t.sol | 3 | 0 | 0 | 7 |
-| **Total** | 368 | 23 | 14 | 7 |
+| **Total** | 374 | 23 | 14 | 7 |
 
 ## MockV3Aggregator audit (AC-8.5)
 

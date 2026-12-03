@@ -67,25 +67,15 @@ The script signs each of these as the curator, simulates it against live chain s
 
 Receipt 1's value is real on-chain arithmetic on a very small testnet pool whose only swaps are the demo's own. It is not evidence about any curator's skill.
 
-## Still pending
+## Remaining phase: finish() (run 2026-12-03 about 13:46 UTC)
 
-Receipt 2 is open: it has not settled and no value for it is claimed. `finish()` has not been run. It can run from 12:40:08 UTC on 2026-12-03, one hour after receipt 2 opened. It settles receipt 2, opens receipt 3 and withdraws 10% of the depositor's shares.
+| Block | What |
+|---|---|
+| 69453217 | **Decision Receipt 2 settled** at -21134 raw mock USDC units (-0.021134 mUSDC). Cumulative receipts 14173, below the high-water mark 35307. Nothing minted: `perfFeeBps` is 0 |
+| 69453220 | `executeRebalance`: opens **Decision Receipt 3** (ticks -203280 to -202680). It is open: no value is claimed for it |
+| 69453224 | `withdraw`: 10% of the depositor's shares |
 
-## Running the remaining phase
-
-From a checkout holding `deployments/1301.json` and the git-ignored `deployments/1301.demo.json` (content: `{"demoRouter": "0xd6299b0529ef56ADdE5998BDD4793E444f9eC2eA"}`), in Git Bash:
-
-```
-set -a; . /path/to/.env; set +a
-export PRIVATE_KEY="0x${PRIVATE_KEY#0x}"   # forge needs the 0x prefix
-export PATH="$PATH:$HOME/.foundry/bin"
-run() { forge script script/Demo.s.sol --sig "$1()" --rpc-url "$RPC_URL" "${@:2}"; }
-
-run finish                                              # dry run first
-run finish --broadcast --slow --gas-estimate-multiplier 200
-```
-
-If it fails with `PriceOutOfBand` because ETH moved, run `realign` the same way first. The sign of a receipt on testnet is logged, not guaranteed.
+Read back with `cast call` at block 69453684: `receiptCount` 3, `openReceipts` 1, `cumulativeReceipts` 14173, `highWater` 35307. Transactions are on the [hook's address page](https://sepolia.uniscan.xyz/address/0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0). As with receipt 1, these values come from the demo's own swaps on a tiny testnet pool and say nothing about curator skill.
 
 ## Redeploy and rollback
 

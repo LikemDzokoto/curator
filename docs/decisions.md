@@ -278,3 +278,21 @@ Measured on this machine with a warm compile cache the whole suite takes about 2
 - `Deploy.s.sol` now deploys the lens before `initialize` and has a `_beforePoolInit` seam, so the demo's first deposit is the transaction right after `initialize` (steering 13). The lens address on a fresh anvil changes; the hook's does not depend on this.
 - On a fresh anvil (block 0) a guarded action reads `openBlock == 0` as "recorded this block" and refuses; the driver mines one block first. No live chain is at block 0, so the hook is unchanged.
 - Curator pay is disabled (`perfFeeBps` 0). The high-water mark still moves with the cumulative receipts, so after a positive then a negative receipt the total is below the mark; nothing is minted.
+
+## Testnet deployment (tickets 27 and 36, ADR 0007)
+
+- Unichain Sepolia (1301), canonical WETH, our own mock USDC (no official test USDC known), the real Chainlink ETH/USD proxy, `perfFeeBps` 0. `script/DeployTestnet.s.sol`; it does not use `deployAll`. Addresses, verification and the demo phases run on chain: `docs/testnet.md`.
+- The pool id is not committed (the secret scan refuses 64-hex values); readers derive it from `hook.poolKey()`. Transactions are linked through address pages for the same reason.
+- The deployer is also the initializer, the curator and the only depositor (operator decision).
+
+## Frontend data layer (ticket 37, ADR 0012)
+
+- The agents deliver `frontend/src/data` (functions and hooks); the operator builds the pages from the README's specification. Every send simulates first, so a refused move leaves no transaction or event.
+- Receipt events are read in 1,000-block spans (the public RPC's limit), five at a time, cached in memory; the first read grows with chain age. No indexer.
+- `math.ts` ports v4-core `TickMath` and `SqrtPriceMath` (credited).
+
+## README and threat model (ticket 38)
+
+- The README claims only named tests, the replay and on-chain reads. Not met as literally worded, and said so: A-5, the mock-oracle clause; 80% coverage is deferred and only partly measured.
+- ADR 0010 and the architecture's specialist-review section now match the operator's 2026-12-02 decision.
+- `test/Readme.t.sol` checks the README for the AC-9.x and AC-12.x statements; hook names in "Pages to build" were checked against `frontend/src` by search.
