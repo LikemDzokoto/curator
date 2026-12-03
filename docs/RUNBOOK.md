@@ -10,7 +10,7 @@ Copy `.env.example` to `.env` (git-ignored, never committed) and fill it in.
 |---|---|---|
 | `PRIVATE_KEY` | Signs the deployment. It becomes the hook's initializer and the PoolManager's owner. | Account 0's key, copied from anvil's startup output |
 | `RPC_URL` | Chain endpoint | `http://127.0.0.1:8545` |
-| `MAINNET_RPC_URL` | Mainnet reads for the 30-day replay (later ticket) | not needed |
+| `MAINNET_RPC_URL` | Mainnet reads for the 14-day replay (later ticket) | not needed |
 | `ETHERSCAN_API_KEY` | Contract verification on testnet (later ticket) | not needed |
 | `CURATOR` (optional) | The curator address written into the mandate | defaults to anvil account 1 |
 
@@ -69,7 +69,7 @@ The same flow in one command without a chain (time warped in the script's EVM, n
 
 ## `deployments/31337.json`
 
-Written at runtime by every run and git-ignored; `deployments/31337.example.json` is committed as the shape. Choice: the file is deterministic on a fresh anvil with account 0 (contract addresses depend only on the deployer and its nonce, the hook's salt only on the init code), but the factory's commit scan refuses any 64-hex value, which the pool id is, so the real file is not committed and the example carries a placeholder pool id. The addresses in the example are what a clean run on a fresh anvil produces (hook `0x041b...A8A0`). Any change to the hook's bytecode or the default mandate changes the hook address and pool id. `deploymentBlock` is the head block when the script started (0 on a fresh anvil); every contract lands at or after it, so it is a safe `getLogs` start. Running the script twice on one anvil writes a new set of addresses.
+Written at runtime by every run and git-ignored; `deployments/31337.example.json` is committed as the shape. Choice: the file is deterministic on a fresh anvil with account 0 (contract addresses depend only on the deployer and its nonce, the hook's salt only on the init code), but the factory's commit scan refuses any 64-hex value, which the pool id is, so the real file is not committed and the example carries a placeholder pool id. The addresses in the example are what a clean run on a fresh anvil produces (hook `0x47eE...a8A0` on the last refresh; the low bits are always `0x28A0`, the rest depends on the compiled bytes, so any contract or compiler change moves it). Any change to the hook's bytecode or the default mandate changes the hook address and pool id. `deploymentBlock` is the head block when the script started (0 on a fresh anvil); every contract lands at or after it, so it is a safe `getLogs` start. Running the script twice on one anvil writes a new set of addresses.
 
 Fields: `chainId`, `hook`, `poolManager`, `usdc`, `weth`, `currency0`, `currency1`, `aggregator`, `oracleInverted`, `poolId`, `curator`, `initializer`, `deploymentBlock`.
 
@@ -90,4 +90,4 @@ npm run abi      # only after the hook's ABI changes: copies out/MandateHook.sol
 npm run dev      # http://localhost:5173
 ```
 
-Without `deployments/31337.json` the Pool Overview shows "Run the local deploy first". `VITE_CHAIN_ID=1301` selects Unichain Sepolia (reads `deployments/1301.json`, which does not exist until ticket 27) and `VITE_RPC_URL` overrides the RPC. `npm run test:anvil` starts its own anvil, deploys, and checks the app's `mandate()` read against `cast call` at the same block.
+Without `deployments/31337.json` the Pool Overview shows "Run the local deploy first". `VITE_CHAIN_ID=1301` selects Unichain Sepolia (reads `deployments/1301.json`, which does not exist until ticket 27) and `VITE_RPC_URL` overrides the RPC. `npm run test:anvil` (plain node, native on Windows) starts its own anvil on port 8547 (`ANVIL_PORT` overrides), deploys, and runs every frontend test including the on-chain ones. The data layer's functions and hooks are listed in `frontend/README.md`.

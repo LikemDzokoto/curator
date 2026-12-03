@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { parseDeployment } from "@/lib/deployment";
 import { readMandate } from "@/lib/mandate";
 
-const RPC = "http://127.0.0.1:8545";
+const RPC = process.env.ANVIL_RPC ?? "http://127.0.0.1:8547";
 const SIG = "mandate()((address,int24,uint16,uint24,int24,int24,uint16,uint8,uint32,uint32,uint32,uint24,address,bool,uint32,uint16,uint32))";
 const home = process.env.HOME ?? process.env.USERPROFILE ?? "";
 // Absolute path so it works without PATH setup; Windows needs the .exe.

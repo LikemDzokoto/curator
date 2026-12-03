@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { mandateHookAbi } from "@/abi/MandateHook";
 import { permissionFlags, readMandate } from "@/lib/mandate";
 
-const hook: Address = "0x041b194349eE88D41b1fF879f723bbD249c9A8A0";
+const hook: Address = "0x47eE652D817ad7D042fBa295Fb78EADfD5f9a8A0";
 const curator: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const oracle: Address = "0x5FC8d32690cc91D4c39d9d3abcBD16989F875707";
 

@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "abi": "node scripts/copy-abi.mjs",
     "test": "vitest run",
-    "test:anvil": "bash scripts/test-anvil.sh"
+    "test:anvil": "node scripts/test-anvil.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
