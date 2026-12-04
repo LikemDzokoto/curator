@@ -188,7 +188,7 @@ contract MandateConstructorTest is Test {
         MandateValidation.validate(m);
     }
 
-    /// Zero would let a receipt settle in the block it opens (steering note 11, ticket 18).
+    /// Zero would let a receipt settle in the block it opens.
     function test_constructor_revertsWhenReceiptWindowIsZero() public {
         Mandate memory m = MandateFixtures.defaultMandate();
         m.receiptWindow = 0;
@@ -201,7 +201,7 @@ contract MandateConstructorTest is Test {
         assertEq(_deploy(m).mandate().receiptWindow, 1);
     }
 
-    /// Zero would let anyone force passive mode the moment the vault opens (steering note 11).
+    /// Zero would let anyone force passive mode the moment the vault opens.
     function test_constructor_revertsWhenCuratorTimeoutIsZero() public {
         Mandate memory m = MandateFixtures.defaultMandate();
         m.curatorTimeout = 0;

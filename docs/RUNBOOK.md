@@ -10,8 +10,8 @@ Copy `.env.example` to `.env` (git-ignored, never committed) and fill it in.
 |---|---|---|
 | `PRIVATE_KEY` | Signs the deployment. It becomes the hook's initializer and the PoolManager's owner. | Account 0's key, copied from anvil's startup output |
 | `RPC_URL` | Chain endpoint | `http://127.0.0.1:8545` |
-| `MAINNET_RPC_URL` | Mainnet reads for the 14-day replay (later ticket) | not needed |
-| `ETHERSCAN_API_KEY` | Contract verification on testnet (later ticket) | not needed |
+| `MAINNET_RPC_URL` | Mainnet reads for the 14-day replay | not needed |
+| `ETHERSCAN_API_KEY` | Contract verification on testnet | not needed |
 | `CURATOR` (optional) | The curator address written into the mandate | defaults to anvil account 1 |
 
 Never put a real key in this file for anvil, and never commit `.env`.
@@ -43,7 +43,7 @@ What it does, in order: deploys a 6-decimals mock USDC and an 18-decimals mock W
 
 The pool is initialized at the oracle tick. The hook's own `oracleTick()` view needs the pool's token decimals, so it only works after the pool is bound; the script therefore computes the starting tick from the feed with the same `PriceGuard` library, initializes, then reads `hook.oracleTick()` and prints the difference (0 here; the script reverts above the mandate's 150-tick band). With the mock feed at 2500 USD per ETH the tick is +198,080 when USDC is currency0 and -198,080 when WETH is.
 
-`oracleInverted` is computed from the token order. The feed quotes USD per ETH, which is token1 per token0 only when WETH is currency0. When USDC sorts first, the feed quotes token0 per token1 and the mandate is deployed with `oracleInverted = true`. The price guard then swaps the token decimals before negating the tick (steering note 6; the spec's 7.4 "negate the tick" alone is only right for equal decimals). `test/Deploy.t.sol` proves this for both orders against a hard-coded literal (about +/-198,0xx).
+`oracleInverted` is computed from the token order. The feed quotes USD per ETH, which is token1 per token0 only when WETH is currency0. When USDC sorts first, the feed quotes token0 per token1 and the mandate is deployed with `oracleInverted = true`. The price guard then swaps the token decimals before negating the tick (the spec's 7.4 "negate the tick" alone is only right for equal decimals). `test/Deploy.t.sol` proves this for both orders against a hard-coded literal (about +/-198,0xx).
 
 ## Check it
 
@@ -77,7 +77,7 @@ Fields: `chainId`, `hook`, `poolManager`, `usdc`, `weth`, `currency0`, `currency
 
 Demo on testnet (after the deploy): run the same five entry points by hand with `--sig "start()"` and so on, waiting a real hour before `push()` and before `finish()`. It reads `deployments/<chainId>.json`, signs as curator with `CURATOR_KEY` (default `PRIVATE_KEY`, so the mandate's curator must then be the deployer), deposits `DEMO_WETH` (default 0.02) if the vault is empty, and needs the deployer to hold wrapped WETH (about 0.04) and mock USDC already. If the market has moved the oracle away from the pool, run `--sig "realign()"` first. Receipt signs depend on the real market there: they are logged, not required. On 2026-12-03 all five phases (`start()`, `push()`, `pushed()`, `turn()`, `finish()`) were broadcast on the committed deployment; results are in [testnet.md](testnet.md). Receipt 3 was left open.
 
-Deploy: `forge script script/DeployTestnet.s.sol --rpc-url "$RPC_URL"` (add `--broadcast` after the dry run). It uses canonical WETH, our own mock USDC, the real Chainlink feed and the chain's PoolManager, and needs `factory config allow "forge script"` and a funded key in `.env`. It was run on 2026-12-03: addresses, verification links and what has run are in [testnet.md](testnet.md).
+Deploy: `forge script script/DeployTestnet.s.sol --rpc-url "$RPC_URL"` (add `--broadcast` after the dry run). It uses canonical WETH, our own mock USDC, the real Chainlink feed and the chain's PoolManager, and needs a funded key in `.env`. It was run on 2026-12-03: addresses, verification links and what has run are in [testnet.md](testnet.md).
 
 ## Frontend against the local anvil
 

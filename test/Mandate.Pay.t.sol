@@ -53,7 +53,7 @@ contract ReceiptMathHarness {
     }
 }
 
-/// The pay rule on chosen receipt values (ticket 21, spec 9.4). USD figures are 18-decimal integers.
+/// The pay rule on chosen receipt values (spec 9.4). USD figures are 18-decimal integers.
 contract ReceiptMathTest is Test {
     uint256 constant NAV = 10_000e18;
     ReceiptMathHarness m;

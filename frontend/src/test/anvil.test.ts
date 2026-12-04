@@ -1,5 +1,5 @@
 /**
- * Runs only under `npm run test:anvil` (it starts anvil and runs the deploy script first, steering note 7):
+ * Runs only under `npm run test:anvil` (it starts anvil and runs the deploy script first):
  * the app's reader must return exactly what `cast call` returns for the same block.
  */
 import { execFileSync } from "node:child_process";

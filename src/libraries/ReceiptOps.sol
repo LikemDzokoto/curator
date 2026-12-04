@@ -17,7 +17,7 @@ import {RebalanceOps} from "./RebalanceOps.sol";
 /// @title ReceiptOps
 /// @notice The maths and the pool work of settling a Decision Receipt (spec 9.3), in ONE `public` library call so the hook
 /// reaches it with DELEGATECALL (it runs as the hook: it is the owner of the dust positions and writes the hook's own
-/// receipt and epoch stats) and its code stays out of the hook's 24,576 byte limit (steering 24). It moves no tokens:
+/// receipt and epoch stats) and its code stays out of the hook's 24,576 byte limit. It moves no tokens:
 /// it returns the net PoolManager delta of the two dust removals for the hook to take into idle.
 ///
 /// The receipt is `act - cf`, both in token1 units at ONE price, the guarded block-open price `sqrtP` (spec 7.3), and

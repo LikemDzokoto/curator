@@ -18,7 +18,7 @@ import {MandateHook} from "../src/MandateHook.sol";
 import {Rebalance, Slot, Receipt as DecisionReceipt} from "../src/libraries/MandateTypes.sol";
 import {PayBase} from "./Mandate.Pay.t.sol";
 
-/// Flow attacks A-5 to A-8 (ticket 24). Real hook, real pool, real swaps; the oracle only republishes price 1. The pool
+/// Flow attacks A-5 to A-8. Real hook, real pool, real swaps; the oracle only republishes price 1. The pool
 /// opens at tick 0 and both tokens have 18 decimals, so logged values are wei of token1 at the fair price 1. Test
 /// mandate `perfFeeBps = 1000` so pay is live (the deployment ships 0, ADR 0011; nothing here says pay is safe).
 contract MandateAttackFlowTest is PayBase {

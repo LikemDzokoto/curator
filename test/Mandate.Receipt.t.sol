@@ -16,8 +16,8 @@ import {MandateValidation} from "../src/libraries/MandateValidation.sol";
 import {lensOf} from "./utils/LensHelper.sol";
 import {MoveBase} from "./Mandate.Move.t.sol";
 
-/// Decision Receipts, opening (ticket 18, spec 6.2 step 8 and 9.2): two dust positions, the move, a fee-growth
-/// snapshot of both ranges after the move, all in one unlock. No receipt value or pay exists yet (tickets 19, 21).
+/// Decision Receipts, opening (spec 6.2 step 8 and 9.2): two dust positions, the move, a fee-growth
+/// snapshot of both ranges after the move, all in one unlock. No receipt value or pay exists yet.
 ///
 /// Every expected number is worked out in the test from SqrtPriceMath, the pool's own position reads and the token
 /// balances. The pool opens at tick 0 (price 1) and both tokens have 18 decimals.
@@ -69,7 +69,7 @@ contract MandateReceiptTest is MoveBase {
         uint256 dust1;
     }
 
-    /// AC-3.1: shift 420 (the nearest a 60-spaced range can get to 400: steering note 2), moveBps 2000.
+    /// AC-3.1: shift 420 (the nearest a 60-spaced range can get to 400), moveBps 2000.
     function test_U44_AC31_openingAReceiptAddsTwoDustPositionsMovesTheLiquidityAndSnapshotsFeeGrowth() public {
         _slotOne();
         Slot memory floor0 = h.slotAt(0);

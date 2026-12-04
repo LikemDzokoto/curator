@@ -18,7 +18,7 @@ import {MandateFixtures} from "./utils/MandateFixtures.sol";
 import {MockV3Aggregator} from "./utils/MockV3Aggregator.sol";
 import {lensOf} from "./utils/LensHelper.sol";
 
-/// The real liquidity move of `executeRebalance` (ticket 13, spec 6.2 steps 3 to 10 and 6.3 part B).
+/// The real liquidity move of `executeRebalance` (spec 6.2 steps 3 to 10 and 6.3 part B).
 ///
 /// Every expected number is worked out in the test from SqrtPriceMath, the pool's own position reads and the
 /// token balances, never read back from the code under test. The default pool opens at tick 0 (price 1, so a
@@ -535,7 +535,7 @@ contract MandateMoveTest is MoveBase {
         bytes memory sig = _sig(r);
         vm.prank(address(0xE0E));
         uint256 receiptId = h.executeRebalance(r, sig);
-        assertEq(receiptId, 1, "the first receipt (ticket 18: ids start at 1)");
+        assertEq(receiptId, 1, "the first receipt");
         assertEq(h.curatorNonce(), 1);
         assertEq(h.lastRebalanceAt(), block.timestamp);
         assertEq(h.lastCuratorActionAt(), block.timestamp);
@@ -642,7 +642,7 @@ contract MandateMoveTest is MoveBase {
         _expectRefused(_intent(IDLE, 1, -600, 600, 2500), stale);
         vm.expectRevert(stale);
         h.deposit(1e18, type(uint256).max, type(uint256).max, address(this));
-        // (the receipt settlement leg of AC-4.8 arrives with ticket 19)
+        // (the receipt settlement leg of AC-4.8 is tested in test/Mandate.Settle.t.sol)
         uint256 bal = h.balanceOf(address(this));
         (uint256 o0, uint256 o1) = h.withdraw(bal / 10, 0, 0, address(this));
         assertGt(o0 + o1, 0, "the withdrawal in the same stale-oracle state succeeds");
@@ -690,7 +690,7 @@ contract MandateMoveTest is MoveBase {
         (uint256 b0, uint256 b1) = _totalsAll();
         uint256 moves;
         // 7 moves over three days (4 per epoch at most, the first one above is day 0's first), each moves
-        // 1 bps of slot 1 in place. Seven plus the first is eight: the cap of open receipts (ticket 18 counts them).
+        // 1 bps of slot 1 in place. Seven plus the first is eight: the cap of open receipts.
         for (uint256 d; d < 3; d++) {
             for (uint256 k; k < 3 && moves < 7; k++) {
                 vm.warp(t0 + d * 1 days + (k + 1) * 2 hours);

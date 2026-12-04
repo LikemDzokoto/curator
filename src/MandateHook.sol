@@ -43,7 +43,7 @@ import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 /// binds itself to exactly one pool. Only the vault may add liquidity, donations are refused, and
 /// every swap records the block-open tick. It is also the vault: an ERC-20 share token whose holders own
 /// the floor, the curator slots and the idle balances pro rata. Deposits live here (the first deposit, then
-/// pro-rata in kind, both price-guarded); withdrawals, intents and receipts arrive in later tickets.
+/// pro-rata in kind, both price-guarded); withdrawals, signed rebalance intents and Decision Receipts.
 contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     using PoolIdLibrary for PoolKey;
     using CurrencyLibrary for Currency;
@@ -51,7 +51,7 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     using SafeERC20 for IERC20;
 
     /// @notice What the PoolManager asks the hook to do inside `unlock`. Encoded as a uint8 in the callback data,
-    /// followed by that action's abi-encoded arguments. Later tickets append members (deposit, withdraw, ...).
+    /// followed by that action's abi-encoded arguments. New actions are appended at the end.
     enum Action {
         Poke,
         DepositInitial,
@@ -157,13 +157,13 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     /// @notice When the last rebalance executed (unix seconds; 0 until the first one). Packs with `curatorNonce`.
     uint64 public lastRebalanceAt;
     /// @notice Decision Receipts opened and not yet settled (spec 6.3: the cap is MAX_OPEN_RECEIPTS). A rebalance
-    /// increments it when it opens a receipt; settlement (ticket 19) decrements it.
+    /// increments it when it opens a receipt; settlement decrements it.
     uint16 public openReceipts;
     /// @notice When the curator last acted (a rebalance executed); 0 until the first one, so the passive fallback
-    /// (ticket 14) measures the curator's silence from `max(lastCuratorActionAt, startTime)`. Keeping the
+    /// measures the curator's silence from `max(lastCuratorActionAt, startTime)`. Keeping the
     /// constructor free of storage writes keeps the mandate out of storage (AC-2.8). Packs with the counters above.
     uint64 public lastCuratorActionAt;
-    /// @notice True after the passive fallback (ticket 14); a rebalance executed by a returning curator clears it.
+    /// @notice True after the passive fallback; a rebalance executed by a returning curator clears it.
     bool public passive;
     /// @notice True when a fallback emptied the curator slots but the price guard failed, so nothing was added to the
     /// floor yet: idle waits for `redeployPassive`. Cleared by a redeploy, by a fallback that could place, or by a
@@ -173,7 +173,7 @@ contract MandateHook is BaseHook, ReentrancyGuardTransient, ERC20, EIP712 {
     /// @notice Decision Receipts ever opened; receipt ids run 1 to `receiptCount` (0 means "none": an unopened id reads
     /// as an all-zero receipt). Never decremented.
     uint64 public receiptCount;
-    /// @dev Decision Receipts by id (spec 9.2). Written at opening by `RebalanceOps.move`; settlement (ticket 19)
+    /// @dev Decision Receipts by id (spec 9.2). Written at opening by `RebalanceOps.move`; settlement
     /// marks them settled. Never read by any withdrawal path.
     mapping(uint256 id => Receipt) internal _receipts;
 

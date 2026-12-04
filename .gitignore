@@ -1,5 +1,4 @@
 node_modules/
-.factory/
 dist/
 build/
 .next/
@@ -16,7 +15,6 @@ Thumbs.db
 .env
 .env.*
 !.env.example
-.claude/skills/
 
 cache/
 broadcast/

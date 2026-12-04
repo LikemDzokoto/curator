@@ -20,7 +20,7 @@ import {PriceGuard} from "../src/libraries/PriceGuard.sol";
 import {Rebalance, Slot, Receipt as DecisionReceipt} from "../src/libraries/MandateTypes.sol";
 import {MoveBase} from "./Mandate.Move.t.sol";
 
-/// F-6, the fee-equivalence fuzz (ticket 20, spec 9.3, AC-8.4): what a Decision Receipt counts as a leg's fees
+/// F-6, the fee-equivalence fuzz (spec 9.3, AC-8.4): what a Decision Receipt counts as a leg's fees
 /// (`mulDiv(L, fgNow - fgThen, 2^128)`, read from the real PoolManager by the real hook) equals what a REAL position of
 /// the same liquidity and range collects in a separate UNHOOKED pool fed the identical swaps.
 ///

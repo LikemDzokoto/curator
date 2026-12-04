@@ -29,7 +29,7 @@ import {MandateMockToken} from "./mocks/MandateMockToken.sol";
 /// `run()` (`forge script script/Demo.s.sol`) plays it in one go on the script's own EVM, warping time. Nothing is sent.
 /// A real chain cannot be warped from inside a broadcast, so the same steps are also five entry points, in this order:
 /// `start()`, (an hour) `push()`, `pushed()`, `turn()`, (an hour) `finish()`. `script/demo-anvil.sh` broadcasts them to a
-/// local anvil, moving anvil's clock between them; on testnet the operator waits the hour instead (the mandate's
+/// local anvil, moving anvil's clock between them; on testnet you wait the hour instead (the mandate's
 /// 1 hour rebalance interval and receipt window). Inside each phase the price-guarded actions come before the swaps.
 ///
 /// The script never writes to the oracle: the price guard refusal comes from a real swap that moves the pool.

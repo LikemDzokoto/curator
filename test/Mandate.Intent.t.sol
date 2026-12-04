@@ -9,7 +9,7 @@ import {MandateIntentHarness} from "./utils/MandateIntentHarness.sol";
 import {MandateFixtures} from "./utils/MandateFixtures.sol";
 import {MockSafe} from "./utils/MockSafe.sol";
 
-/// Signed rebalance intents (ticket 11): the EIP-712 digest, who may sign it, the nonce and the deadline.
+/// Signed rebalance intents: the EIP-712 digest, who may sign it, the nonce and the deadline.
 /// Every expected digest below is built by hand in the test (keccak256 and abi.encode), never read from the hook.
 contract MandateIntentTest is Test {
     uint160 constant FLAGS = uint160(

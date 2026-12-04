@@ -68,5 +68,5 @@ export function nav(slots: readonly SlotState[], idle0: bigint, idle1: bigint, s
   return valueInToken1(a0, a1, sqrtP);
 }
 
-/** BoundsCheck.checkBudget: value moved as bps of NAV, rounded UP against the curator (steering 19). */
+/** BoundsCheck.checkBudget: value moved as bps of NAV, rounded UP against the curator. */
 export const movedBpsOf = (valueMoved: bigint, navValue: bigint) => divUp(valueMoved * 10_000n, navValue);

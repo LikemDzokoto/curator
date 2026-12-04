@@ -12,12 +12,12 @@ import {MandateFixtures} from "./utils/MandateFixtures.sol";
 import {MandateRebalanceHarness} from "./utils/MandateRebalanceHarness.sol";
 import {MockV3Aggregator} from "./utils/MockV3Aggregator.sol";
 
-/// `executeRebalance` (ticket 12): the public entry, the intent through it, and every static bound of spec 6.3
+/// `executeRebalance`: the public entry, the intent through it, and every static bound of spec 6.3
 /// part A with its own error. Boundary values are worked out by hand in the comments, never read from the hook.
 ///
 /// The pool is bound at a known tick in the base setup (an IDLE source is measured against the block-open tick).
 /// Slots: 0 floor (the real first deposit), 1 = [-600, 600] (center 0), 2 = [600, 1800] (center 1200). Slot 3 is
-/// empty. The liquidity move itself is ticket 13's: the harness stands in for it, so the entry runs end to end.
+/// empty. The liquidity move itself is tested in test/Mandate.Move.t.sol: the harness stands in for it, so the entry runs end to end.
 abstract contract RebalanceBase is HookedPoolBase {
     using PoolIdLibrary for PoolKey;
 
@@ -188,7 +188,7 @@ contract MandateRebalanceTest is RebalanceBase {
         assertEq(h.slotAt(3).liquidity, 0);
     }
 
-    // ---- the public entry: the success path stands in for ticket 13's move ----
+    // ---- the public entry: the success path stands in for the move ----
 
     function test_rebalance_validIntentConsumesNonceAndCountsTheEpoch() public {
         assertEq(h.curatorNonce(), 0);
@@ -217,7 +217,7 @@ contract MandateRebalanceTest is RebalanceBase {
         MandateRebalanceHarness(SCRATCH).executeRebalance(r, hex"");
     }
 
-    // ---- the intent through the public entry (AC-3.5 to AC-3.8, steering #16) ----
+    // ---- the intent through the public entry (AC-3.5 to AC-3.8) ----
 
     function test_AC_3_5_executeRebalanceWithAWrongSignerRevertsBadSignature() public {
         Rebalance memory r = _intent(1, 1, -300, 300);
@@ -406,7 +406,7 @@ contract MandateRebalanceTest is RebalanceBase {
     }
 
     function test_AC_4_1_shiftOf1230RevertsWithLimit1200AndAttempted1230() public {
-        // [600, 1860]: width 1260, center (600 + 1860) / 2 = 1230. The smallest reachable violation (steering #2).
+        // [600, 1860]: width 1260, center (600 + 1860) / 2 = 1230. The smallest reachable violation.
         _expectRefused(_intent(1, 1, 600, 1860), _shiftTooLarge(1230));
         assertEq(h.slotAt(1).tickLower, -600, "the position is unchanged");
         assertEq(h.slotAt(1).tickUpper, 600);
@@ -563,7 +563,7 @@ contract MandateRebalanceTest is RebalanceBase {
     }
 
     function test_rebalance_staticBoundsNeedNoOracleSoAStaleFeedDoesNotChangeTheError() public {
-        // The pool-touching steps (price guard, ticket 13) come after the bounds: a stale feed cannot mask them.
+        // The pool-touching steps (price guard) come after the bounds: a stale feed cannot mask them.
         vm.warp(block.timestamp + 30 days);
         _expectRefused(_intent(1, 1, 600, 1860), _shiftTooLarge(1230));
     }

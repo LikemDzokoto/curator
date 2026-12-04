@@ -6,7 +6,7 @@ import {Mandate} from "../../src/libraries/MandateTypes.sol";
 import {MandateVaultHarness} from "./MandateVaultHarness.sol";
 
 /// @notice TEST ONLY. The real hook (real `executeRebalance` and move) plus the vault harness's `fundIdle` and
-/// `addToSlot`, and `setOpenReceipts`, which seeds the open-receipt counter for the static-bounds unit cases (7, 8 and 9 open, and the order of the bounds). The real counter is exercised by test/Mandate.Receipt.t.sol (ticket 18).
+/// `addToSlot`, and `setOpenReceipts`, which seeds the open-receipt counter for the static-bounds unit cases (7, 8 and 9 open, and the order of the bounds). The real counter is exercised by test/Mandate.Receipt.t.sol.
 /// Never deployed outside tests.
 contract MandateRebalanceHarness is MandateVaultHarness {
     constructor(IPoolManager _poolManager, Mandate memory m, address _initializer)

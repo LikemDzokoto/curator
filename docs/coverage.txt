@@ -1,4 +1,4 @@
-PARTIAL coverage (steering #36). This is NOT the coverage of the full test suite.
+PARTIAL coverage. This is NOT the coverage of the full test suite.
 
 Command (forge 1.10.1, solc 0.8.26, run on Windows, 1000 fuzz runs lowered to 64):
   FOUNDRY_FUZZ_RUNS=64 forge coverage --report summary --skip "*Attack*" "*FeeEquivalence*" "*Mandate.Move*" "*Passive.t*" "*Mandate.Pay*" "*Mandate.Receipt*" "*Mandate.Settle*" "*Mandate.Track*" "*invariant*"

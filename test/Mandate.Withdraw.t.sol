@@ -16,7 +16,7 @@ import {RevertingContract, GarbageFeed} from "./utils/BadFeeds.sol";
 import {lensOf} from "./utils/LensHelper.sol";
 import {MandateLens} from "../src/MandateLens.sol";
 
-/// Withdrawals (ticket 10): pro rata in kind, rounded down, and never blocked. Plus the NAV helper.
+/// Withdrawals: pro rata in kind, rounded down, and never blocked. Plus the NAV helper.
 contract MandateWithdrawTest is VaultTestBase {
     address constant ALICE = address(0xA11CE);
     address constant BOB = address(0xB0B);
@@ -102,7 +102,7 @@ contract MandateWithdrawTest is VaultTestBase {
         }
     }
 
-    /// Alice's first deposit, then Bob's pro-rata deposit, then four positions the way the curator tickets will
+    /// Alice's first deposit, then Bob's pro-rata deposit, then four positions the way a curator would
     /// make them: the floor (slot 0), an in-range slot, a slot above the price (token0 only) and one below
     /// (token1 only), with odd idle balances so that rounding matters.
     function _build() internal {

@@ -23,7 +23,7 @@ import {MandateFixtures} from "./utils/MandateFixtures.sol";
 import {MockV3Aggregator} from "./utils/MockV3Aggregator.sol";
 import {lensOf} from "./utils/LensHelper.sol";
 
-/// Deposits (ticket 9): the first deposit, pro-rata deposits in kind, and the price guard in front of both.
+/// Deposits: the first deposit, pro-rata deposits in kind, and the price guard in front of both.
 contract MandateDepositTest is VaultTestBase {
     address constant ALICE = address(0xA11CE);
     address constant BOB = address(0xB0B);
@@ -552,7 +552,7 @@ contract MandateDepositTest is VaultTestBase {
         vm.prank(ALICE);
         vault.depositInitial(a0, a1, ALICE);
         _fund(BOB, 1e30);
-        // a curator-style slot with random range and size, and some extra idle (harness: tickets 12 onward replace this)
+        // a curator-style slot with random range and size, and some extra idle (harness)
         int24 half = int24(int256(60 * bound(uint256(keccak256(abi.encode(seed, 3))), 5, 50)));
         uint128 liq = uint128(bound(uint256(keccak256(abi.encode(seed, 4))), 1e12, 1e22));
         vault.fundIdle(10_000e18, 10_000e18);

@@ -48,7 +48,7 @@ MANDATE = {
     "perfFeeBps": 1000,
 }
 # Gas per rebalance: the Foundry gas of test_AC_4_2_aShiftOfExactly1200WithMoveBpsExactly5000Executes
-# (test/Mandate.Move.t.sol, one signed rebalance executed end to end, forge test at milestone 2),
+# (test/Mandate.Move.t.sol, one signed rebalance executed end to end, forge test),
 # used as a proxy. Priced at a stated gas price; ETH price is the pool price at each rebalance.
 GAS_PER_REBALANCE = 491_992
 GAS_PRICE_GWEI = 1.0

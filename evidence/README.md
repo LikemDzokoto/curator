@@ -11,7 +11,7 @@ On real flow, how do (a) a passive full-range vault, (b) a passive tight range, 
 ## 2. Pool, data source, window
 
 - **Pool:** Uniswap v3 USDC/WETH 0.05% on Ethereum mainnet, `0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640` (v3, not v4: a v3 pool has the deepest public ETH/USDC swap history; the hook itself targets v4 and this replay only borrows the swap flow, as ADR 0009 and the kit decided).
-- **How the address was verified** (the kit's address was "from memory"). Checked on 2026-12-02 by direct `eth_call` on mainnet against the pool contract, not by trusting a page:
+- **How the address was verified** (the address was first written from memory). Checked on 2026-12-02 by direct `eth_call` on mainnet against the pool contract, not by trusting a page:
   - `factory()` returns `0x1F98431c8Ad98523631AE4a59f267346ea31F984`, the canonical Uniswap v3 factory.
   - The canonical factory's `getPool(USDC, WETH, 500)` returns `0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640`, the same address.
   - `token0()` is `0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48` (USDC), `token1()` is `0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2` (WETH), `fee()` is `500` (0.05%), `tickSpacing()` is `10`.
@@ -21,7 +21,7 @@ On real flow, how do (a) a passive full-range vault, (b) a passive tight range, 
 - **Oracle band check:** Chainlink ETH/USD (`0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419`) `AnswerUpdated` events over the same window. If they cannot be fetched, the limitation is stated in `window.json` and in the results, and the band check uses the pool's block-open price only.
 - **RPC:** `MAINNET_RPC_URL` from the environment. Blank means a public RPC. No key is written to any file or log; only the RPC hostname is recorded.
 - **Window rule (chosen now, before any data or strategy is run):**
-  1. Target: 30 whole UTC days, 2026-11-01 00:00:00 UTC up to and not including 2026-12-01 00:00:00 UTC (ends before Dec 1 2026, as the kit says).
+  1. Target: 30 whole UTC days, 2026-11-01 00:00:00 UTC up to and not including 2026-12-01 00:00:00 UTC (ends before Dec 1 2026, as planned).
   2. If the RPC cannot serve all of it (rate limit, no archive access, repeated failures) or the compressed swap file would exceed 10 MB, `fetch.py` steps down to the most recent 14, then 7 whole UTC days, always ending at 2026-12-01 00:00:00 UTC. The step is decided by what the RPC can serve and by file size only, never by how any strategy performs.
   3. If even 7 days cannot be served, the replay is not run on data; fixture swaps would then be labelled "fixture swaps", never "real swaps".
   4. The window that was actually fetched (start and end block and timestamp, day count, swap count, RPC hostname) is written by `fetch.py` to `evidence/data/window.json`. Every later document, chart and the frontend panel take their date range and day count from that file. Nothing says "30 days" unless `window.json` says 30.
@@ -71,7 +71,7 @@ evidence/scripts/test_fetch.py   offline tests of the parsing and window logic (
 evidence/data/                gzipped CSV and window.json (the real window)
 ```
 
-`simulate.py`, `report.py`, `results.json` and `RESULTS.md` are a separate, later ticket.
+`simulate.py`, `report.py`, `results.json` and `RESULTS.md` are described in [RESULTS.md](RESULTS.md).
 
 Fetch (public RPC when the variable is blank):
 

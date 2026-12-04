@@ -16,7 +16,7 @@ import {PriceGuard} from "../src/libraries/PriceGuard.sol";
 import {Mandate, Rebalance, Slot, Receipt as DecisionReceipt} from "../src/libraries/MandateTypes.sol";
 import {MoveBase} from "./Mandate.Move.t.sol";
 
-/// Decision Receipt settlement (ticket 19, spec 9.3): `settleReceipt(id)`.
+/// Decision Receipt settlement (spec 9.3): `settleReceipt(id)`.
 ///
 /// Every expected number is worked out in the test, never read back from the code under test: amounts from v4's
 /// SqrtPriceMath at the block-open price, and fee growth from v4's own swap maths (the fee a swap charges is what the

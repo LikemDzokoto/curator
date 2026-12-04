@@ -755,7 +755,7 @@ contract MandateInvariantTest is MoveBase {
         assertEq(h.openReceipts(), 1);
     }
 
-    /// I-3 against a hostile token (steering 25): every entry point re-entered from inside a withdrawal's token
+    /// I-3 against a hostile token: every entry point re-entered from inside a withdrawal's token
     /// transfer is refused by the reentrancy guard, and the withdrawal still pays out with idle matching balances.
     function test_I1_I3_hostileTokenCannotReenterDuringAWithdrawal() public {
         address token = Currency.unwrap(currency0);

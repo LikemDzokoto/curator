@@ -1,6 +1,6 @@
 # Curator pay is capped by a lifetime fee budget
 
-Status: amended. The specialist re-review proved the cap insufficient, and the deployment ships with `perfFeeBps = 0` (curator pay disabled), the operator's fallback · Decided by: inversion (how would a curator be paid more than the vault ever earned?), by the operator after the specialist review of ticket 21
+Status: amended. A second security review proved the cap insufficient, and the deployment ships with `perfFeeBps = 0` (curator pay disabled) · Decided by: inversion (how would a curator be paid more than the vault ever earned?), after the security review of curator pay
 
 ## The cap does not protect depositors
 

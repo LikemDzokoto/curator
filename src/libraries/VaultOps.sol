@@ -17,7 +17,7 @@ import {Valuation} from "./Valuation.sol";
 /// @title VaultOps
 /// @notice The bodies of poke, deposit and withdraw. `public`, so the hook reaches them with DELEGATECALL: they run as
 /// the hook (its address talks to the PoolManager and owns the tokens, its storage pointers are written) and their code
-/// stays out of the hook's size limit (ADR 0005, steering 21). They hold no state and take idle balances by value and
+/// stays out of the hook's size limit (ADR 0005). They hold no state and take idle balances by value and
 /// return the new ones, so the hook stays the only writer of `idle0` and `idle1`. The hook keeps the share token
 /// (mint, burn), the guards and the events that carry the share count.
 library VaultOps {

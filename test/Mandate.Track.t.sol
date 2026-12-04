@@ -396,7 +396,7 @@ contract MandateTrackLiveTest is MoveBase, TrackHelpers {
     }
 }
 
-/// The track record can never block an action or a withdrawal, whatever the state (steering 15, spec 5.3).
+/// The track record can never block an action or a withdrawal, whatever the state (spec 5.3).
 contract MandateTrackSafetyTest is VaultTestBase, TrackHelpers {
     MockV3Aggregator feed;
 

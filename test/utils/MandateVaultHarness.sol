@@ -9,7 +9,7 @@ import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {MandateHook} from "../../src/MandateHook.sol";
 import {Mandate, Slot} from "../../src/libraries/MandateTypes.sol";
 
-/// @notice TEST ONLY. The shipped hook has no deposit path until ticket 9, so tests that need positions owned by
+/// @notice TEST ONLY. The shipped hook has no deposit path until so tests that need positions owned by
 /// the hook use this: it adds one extra unlock action (100) that puts liquidity into a slot and closes the delta
 /// with the hook's own `_resolve`, exactly as the real actions will. The beforeAddLiquidity gate is the real one
 /// (the hook's own calls skip it, v4 Hooks.noSelfCall). Never deployed outside tests.

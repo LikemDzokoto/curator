@@ -24,7 +24,7 @@ contract HostileCurator {
     }
 }
 
-/// The passive fallback and redeploy (ticket 14, spec section 8, tests U-38 to U-41 and the passive cases of U-18).
+/// The passive fallback and redeploy (spec section 8, tests U-38 to U-41 and the passive cases of U-18).
 ///
 /// Expected numbers come from SqrtPriceMath and the pool's own reads (MoveBase), never from the code under test.
 /// The default pool opens at tick 0 (price 1). The mandate has a 3 day curatorTimeout, a 25 hour oracle max age
@@ -107,7 +107,7 @@ contract MandatePassiveTest is PassiveBase {
     }
 
     /// The spec says `block.timestamp > lastCuratorActionAt + curatorTimeout`: AT the timeout it still reverts, one
-    /// second later it works. With no rebalance yet the silence is measured from the deployment (steering 18).
+    /// second later it works. With no rebalance yet the silence is measured from the deployment.
     function test_U38_theBoundaryIsStrictAndNoRebalanceMeasuresFromDeployment() public {
         assertEq(h.lastCuratorActionAt(), 0);
         vm.warp(t0 + TIMEOUT - 1);

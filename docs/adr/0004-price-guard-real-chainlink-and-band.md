@@ -10,6 +10,6 @@ The band is 150 ticks (about 1.5%), not the spec's example of 50, because it mus
 
 The demo shows a guard rejection by moving the pool price with a real swap of more than 150 ticks; a rebalance in the next block fails `PriceOutOfBand`. The oracle is never faked.
 
-Considered: the block-open snapshot alone (no protection against a push held across blocks); a self-updated mock oracle on testnet (rejected by the operator: it would fake the evidence); a TWAP.
+Considered: the block-open snapshot alone (no protection against a push held across blocks); a self-updated mock oracle on testnet (rejected: it would fake the evidence); a TWAP.
 
 Consequence: Chainlink is a dependency, not a partner. The README says "No partner integrations" and the form's partner box stays unticked.

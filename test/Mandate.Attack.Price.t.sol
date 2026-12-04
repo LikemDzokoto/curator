@@ -10,7 +10,7 @@ import {PriceGuard} from "../src/libraries/PriceGuard.sol";
 import {Rebalance, Receipt as DecisionReceipt} from "../src/libraries/MandateTypes.sol";
 import {PayBase} from "./Mandate.Pay.t.sol";
 
-/// Price attacks A-1 to A-4 (ticket 23). The pool is moved with real swaps; the oracle answer is never changed (`_next`
+/// Price attacks A-1 to A-4. The pool is moved with real swaps; the oracle answer is never changed (`_next`
 /// only republishes the same price 1, oracle tick 0). The pool opens at tick 0 and both tokens have 18 decimals, so at
 /// the fair price a token0 and a token1 are worth one unit each. The attacker is the test contract trading its own
 /// tokens through the swap router. All logged numbers are in wei of token1.

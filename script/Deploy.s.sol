@@ -23,7 +23,7 @@ import {MandateMockToken} from "./mocks/MandateMockToken.sol";
 
 /// @title Deploy
 /// @notice Anvil deployment (chain 31337): PoolManager, a 6-decimals mock USDC, an 18-decimals mock WETH, a mock
-/// Chainlink aggregator (anvil only: testnet uses the real feed, a later ticket), the MandateHook at a mined
+/// Chainlink aggregator (anvil only: testnet uses the real feed), the MandateHook at a mined
 /// address through the CREATE2 deployer, and the one pool, initialized at the oracle tick.
 contract Deploy is Script {
     using PoolIdLibrary for PoolKey;
@@ -132,7 +132,7 @@ contract Deploy is Script {
             IERC20Metadata(Currency.unwrap(d.currency1)).decimals(),
             d.oracleInverted
         );
-        // The read-only views live in the stateless lens (steering 21), which the frontend reads from deployments/<chainId>.json.
+        // The read-only views live in the stateless lens, which the frontend reads from deployments/<chainId>.json.
         // It only stores the hook's address, so it goes in before `initialize`: the demo's first deposit follows that at once.
         d.lens = address(new MandateLens(IMandateHook(mined)));
         _beforePoolInit(d);
@@ -159,7 +159,7 @@ contract Deploy is Script {
     /// @notice Token order is by address. The feed quotes USD per ETH, i.e. USDC per WETH, so it matches the
     /// library's non-inverted convention (token1 per token0) exactly when WETH is currency0. When USDC sorts
     /// first the feed quotes token0 per token1, so the mandate is inverted. The price guard then swaps the
-    /// token decimals before negating the tick (steering note 6); that is its job, not this script's.
+    /// token decimals before negating the tick; that is its job, not this script's.
     function orderTokens(address usdc, address weth) public pure returns (Currency c0, Currency c1, bool inverted) {
         if (usdc < weth) return (Currency.wrap(usdc), Currency.wrap(weth), true);
         return (Currency.wrap(weth), Currency.wrap(usdc), false);

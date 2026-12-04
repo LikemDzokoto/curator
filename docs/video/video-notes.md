@@ -43,4 +43,4 @@ Your first take reached 4:40 before the demo, so the deck went from 19 slides to
 
 - Under 5:00, your own voice.
 - Watch it once: no `.env`, no private key, no personal tabs on screen.
-- Upload to YouTube or Loom, check the link in a private window, then paste it into [submission-form.md](submission-form.md).
+- Upload to YouTube or Loom, check the link in a private window, then paste it into the submission form.

@@ -6,7 +6,7 @@ The hook is deployed to Unichain Sepolia (chain 1301) at a HookMiner address thr
 
 The frontend is static (Vercel). It reads state with `eth_call` and history with `getLogs` from the deployment block: no backend and no indexer. Empty results show "no data", never placeholders, and the frontend never displays a typed-in number.
 
-Real deploy commands need the operator's `factory config allow "forge script"` and `"vercel"`. Keys live in `.env` (`PRIVATE_KEY`, `RPC_URL`, optional `ETHERSCAN_API_KEY`; Sourcify is the fallback for verification).
+Keys live in `.env` (`PRIVATE_KEY`, `RPC_URL`, optional `ETHERSCAN_API_KEY`; Sourcify is the fallback for verification).
 
 Testnet cannot warp time: a receipt settles one hour after the demo flow runs, so the flow runs early on Dec 3. On anvil the demo script warps.
 

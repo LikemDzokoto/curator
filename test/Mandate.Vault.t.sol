@@ -20,7 +20,7 @@ import {MandateHook} from "../src/MandateHook.sol";
 import {Slot, EpochStats} from "../src/libraries/MandateTypes.sol";
 import {VaultTestBase} from "./utils/VaultTestBase.sol";
 
-/// Unlock plumbing: dispatcher, settle and take, poke of every slot (ticket 8).
+/// Unlock plumbing: dispatcher, settle and take, poke of every slot.
 contract MandateVaultTest is VaultTestBase {
     using PoolIdLibrary for *;
 

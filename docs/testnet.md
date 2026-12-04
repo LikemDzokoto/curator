@@ -2,7 +2,7 @@
 
 Deployed 2026-12-03 about 10:27 UTC from `0xc7F74e6990121c3d4049bD17705410484C15ec7a`, which is the deployer, initializer, curator and the demo's only depositor. Addresses: `deployments/1301.json`.
 
-`deployments/1301.json` has no `poolId` field: the pool id is derived, as the `keccak256` of the ABI-encoded `poolKey()` of the hook. Full transaction hashes are not in this file, because the factory's pre-commit secret scan refuses any 64-hex value; the transactions are listed on the address pages below.
+`deployments/1301.json` has no `poolId` field: the pool id is derived, as the `keccak256` of the ABI-encoded `poolKey()` of the hook. Full transaction hashes are not in this file, because the repo's pre-commit secret scan refuses any 64-hex value; the transactions are listed on the address pages below.
 
 ## Contracts, all verified on Sourcify (status `match`)
 

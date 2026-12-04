@@ -27,8 +27,8 @@ interface IMandateHook {
 }
 
 /// @title MandateLens
-/// @notice Read-only views of one `MandateHook`, kept off the hook to keep it under the 24,576 byte limit (ADR 0005,
-/// steering 21). Stateless and permissionless: it holds no funds, writes nothing, and only reads the hook through its
+/// @notice Read-only views of one `MandateHook`, kept off the hook to keep it under the 24,576 byte limit (ADR 0005).
+/// Stateless and permissionless: it holds no funds, writes nothing, and only reads the hook through its
 /// public getters, so nothing here can affect a deposit, a withdrawal or a rebalance. The frontend reads the lens
 /// address from `deployments/<chainId>.json` (field `lens`). What the spec names on the hook itself (`mandate()`,
 /// `epochStats(uint256)`, `hashRebalance`, `curatorNonce`, `slotAt`, `poke`) stays on the hook.
