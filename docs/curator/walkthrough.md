@@ -95,31 +95,54 @@ In dev, Vite serves `/deployments` and `/log` itself, so no log server is needed
 
 Local caveat: the site's "next decision in" countdown assumes real hours, but the local clock runs 60× faster.
 
-## 5. Go live on testnets (the operator runs these: they broadcast)
+## 5. Go live: contracts on testnets, site on Vercel, agents on a server
 
-Pools and hooks live on **Unichain Sepolia (1301)**, using its PoolManager and Chainlink ETH/USD feed. ENS names live on **Ethereum Sepolia**.
+```
+ visitor's browser
+   |-- Vercel (the static site) -----------------------------------+
+   |-- Unichain Sepolia RPC: vaults, receipts, limits             |  all read directly
+   |-- Ethereum Sepolia RPC: ENS names and records                 |  from the browser
+   '-- https://<agent server>/log/agent.jsonl, rule.jsonl ---------+
+                     ^
+   agent server: agent, rule, swapper, keeper loops -> decision logs -> served read-only
+```
 
-1. **Wallets.** `npm --prefix agent run wallets` makes the agent, rule, keeper and swapper keys. Put them in `.env` with `PRIVATE_KEY` (deployer), `ALPHA_SIGNER`, `RULE_SIGNER`, `KEEPER`, `RPC_URL` (Unichain Sepolia), `ENS_RPC_URL` (Sepolia) and `LLM_API_KEY`.
-2. **Fund them.**
-   - Unichain Sepolia ETH for the deployer, AI agent, rule, keeper and swapper. The deployer needs about 0.01, which also covers 2 × 0.001 WETH of first deposits.
-   - Sepolia ETH for the deployer/name owner and the keeper.
-3. **Deploy the vaults.**
+Vercel never talks to the server. The browser fetches the logs from the server's public address (`VITE_LOG_URL`), and the server sends `Access-Control-Allow-Origin: *` on `/log/`. If the server is down, the site still works, but "what the agent is thinking" is empty.
+
+The operator runs these steps, because they send transactions.
+
+1. **Gas.**
+   - Unichain Sepolia: the deployer has enough. Send about 0.003 ETH each to the rule, keeper and swapper; the agent already has some.
+   - Ethereum Sepolia: about 0.05 ETH to the deployer (it owns the names) and about 0.01 ETH to the keeper.
+2. **Vaults** on Unichain Sepolia. This was rehearsed on a fork of the live chain: it costs about 0.002 ETH, and one rule pass and one AI pass both moved.
    ```sh
    set -a; . ./.env; set +a
-   forge script script/DeployCuratorVaults.s.sol --rpc-url "$RPC_URL"             # dry run
    forge script script/DeployCuratorVaults.s.sol --rpc-url "$RPC_URL" --broadcast --slow
+   git add deployments/1301-agent.json deployments/1301-rule.json deployments/1301-router.json && git commit -m "Testnet curator vaults"
    ```
-   This writes `deployments/1301-agent.json`, `1301-rule.json` and `1301-router.json`. Commit them.
-4. **ENS.** Follow `docs/curator/ens.md`: commit → wait 60 s → register → identify → link → publish → enroll. Note `ALPHA_ID` and `RULE_ID`.
-5. **Start the loops** on a machine that stays on. These are the same commands as local without `CHAIN_ID` (it defaults to 1301), and with keys from `.env`:
-   ```sh
-   cd agent
-   npx tsx --env-file=../.env src/loop.ts     # AI agent
-   npx tsx --env-file=../.env src/rule.ts     # simple rule
-   npx tsx --env-file=../.env src/swap.ts     # synthetic swaps (testnet has no traders)
-   npx tsx --env-file=../.env src/keeper.ts   # revokes after 3 verified breaks; needs ALPHA_ID, RULE_ID
-   npm run serve-log                          # GET /log/agent.jsonl, /log/rule.jsonl on :8787
-   npx tsx --env-file=../.env src/stress.ts   # once: the labelled refusal for the proof page
-   ```
-6. **Site.** Build with `VITE_CHAIN_ID=1301`, `VITE_RPC_URL=<Unichain Sepolia RPC>` and `VITE_LOG_URL=<public URL of serve-log>`, then deploy the static `frontend/dist`.
-7. Put the transaction links (move, refusal, settle, revoke, ENS) in the README; the Proof page shows the same ones.
+3. **Names** on Ethereum Sepolia, following `docs/curator/ens.md`: commit, wait 60 s, register, identify, link, publish, enroll. `commit()` can run during step 2. `publish()` needs step 2's files. Note `ALPHA_ID` and `RULE_ID`.
+4. **Agent server.**
+   - Pull the commit from step 2.
+   - Put the keys, the RPCs, `LLM_API_KEY`, `ALPHA_ID` and `RULE_ID` in the server's env file.
+   - Start the web service, which serves `/log/`, and the four loops.
+   - Expose the web service on a public HTTPS address. That address is `VITE_LOG_URL`.
+5. **Vercel.**
+   - Import the repository with Root Directory `frontend`; it builds with `npm run build` into `dist`.
+   - Keep "Include files outside the root directory" on, because the build copies `../deployments` and `../evidence`.
+   - Environment variables:
+
+   | Variable | Value |
+   |---|---|
+   | `VITE_CHAIN_ID` | `1301` |
+   | `VITE_RPC_URL` | a public Unichain Sepolia RPC (blank uses the chain's default). It is built into the page, so never use one with a private key in the URL |
+   | `VITE_LOG_URL` | the agent server's public address, no trailing slash |
+   | `VITE_ENS_RPC_URL` | optional; defaults to a public Sepolia RPC |
+   | `VITE_ENS_LABEL` | only if the names were registered under another label |
+
+   Redeploy after step 2 is committed, because the deployment files are built into the site.
+6. **The refusal.** On the server, run `src/stress.ts` once. It is the labelled out-of-limits move the Proof page shows.
+7. **Check.**
+   - Home shows both agents with a recent thought.
+   - The agent pages' Identity tab shows the records with "matches the chain".
+   - Live shows the refusal.
+   - Copy the transaction links into the README.
