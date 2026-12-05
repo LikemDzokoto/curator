@@ -116,7 +116,7 @@ function PriceChart({ s }: { s: Vault }) {
       <div className="relative mt-4 px-5" onMouseLeave={() => setHover(null)}>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-[220px] w-full" role="img" aria-label="Vault liquidity by price, with the current price">
           {curated.map((c) => (
-            <rect key={c.i} x={x(c.tickLower)} y={0} width={x(c.tickUpper) - x(c.tickLower)} height={H} fill={curr >= c.tickLower && curr < c.tickUpper ? "rgb(252 114 255 / 0.10)" : "rgb(255 255 255 / 0.04)"} />
+            <rect key={c.i} x={x(c.tickLower)} y={0} width={x(c.tickUpper) - x(c.tickLower)} height={H} fill={curr >= c.tickLower && curr < c.tickUpper ? "rgb(151 252 227 / 0.10)" : "rgb(255 255 255 / 0.04)"} />
           ))}
           {bars.map((b, j) => (
             <rect
@@ -125,7 +125,7 @@ function PriceChart({ s }: { s: Vault }) {
               width={W / N - 0.16}
               y={H - Math.max(2, b.h * (H - 30))}
               height={Math.max(2, b.h * (H - 30))}
-              fill={b.slot ? (hover === j ? "#fd96ff" : "#fc72ff") : hover === j ? "#7a7a7a" : "#3a3a3a"}
+              fill={b.slot ? (hover === j ? "#b9fdec" : "#97fce3") : hover === j ? "#447259" : "#0f3933"}
               className="transition-[fill] duration-150"
               onMouseEnter={() => setHover(j)}
             />

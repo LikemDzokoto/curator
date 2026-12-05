@@ -10,7 +10,7 @@ const btnBase =
   "arrow-nudge inline-flex items-center justify-center gap-2 rounded-full font-medium transition-[background,color,box-shadow,transform,opacity] duration-200 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 select-none whitespace-nowrap";
 const btnVariants: Record<BtnVariant, string> = {
   primary: "bg-cream text-ink hover:bg-sand",
-  accent: "bg-accent text-ink hover:bg-accent-hi shadow-[0_0_0_1px_rgb(252_114_255/0.4),0_8px_24px_-8px_rgb(252_114_255/0.55)]",
+  accent: "bg-accent text-ink hover:bg-accent-hi shadow-[0_0_0_1px_rgb(151_252_227/0.4),0_8px_24px_-8px_rgb(151_252_227/0.55)]",
   ghost: "border border-line-2 text-fg hover:bg-raise-2 hover:border-fg-4",
   quiet: "text-fg-2 hover:text-fg hover:bg-raise-2",
 };

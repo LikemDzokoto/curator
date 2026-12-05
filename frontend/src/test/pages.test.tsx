@@ -4,7 +4,7 @@ import { WagmiProvider, createConfig, http } from "wagmi";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { supportedChains } from "@/lib/chains";
-import { Landing } from "@/pages/landing/Landing";
+import { Home } from "@/pages/Home";
 import { Refused } from "@/pages/Refused";
 
 const config = createConfig({ chains: supportedChains, transports: { 31337: http(), 1301: http() } });
@@ -19,12 +19,11 @@ function wrap(node: ReactNode) {
 }
 
 describe("pages", () => {
-  it("landing names the problem and shows the failures honestly", () => {
-    wrap(<Landing />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Nobody checks the move/);
-    expect(screen.getByText("Not stopped")).toBeInTheDocument();
-    expect(screen.getByText(/Curator pay is disabled on this deployment/)).toBeInTheDocument();
-    expect(screen.getByText(/not met/)).toBeInTheDocument();
+  it("home leads with the AI agent and says plainly when an agent is not deployed", async () => {
+    wrap(<Home />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Hire an AI agent to run your liquidity/);
+    expect((await screen.findAllByText(/Alpha isn't deployed/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Mandate/)).toBeNull();
   });
 
   it("refused moves page never claims every move stayed inside the mandate", () => {

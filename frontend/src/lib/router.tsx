@@ -10,6 +10,14 @@ export function navigate(to: string) {
   listeners.forEach((l) => l());
 }
 
+/** Swap the current entry (for redirects), keeping the back button useful. */
+export function replace(to: string) {
+  window.history.replaceState(null, "", to);
+  listeners.forEach((l) => l());
+}
+
+export const query = () => new URLSearchParams(window.location.search);
+
 export function usePath() {
   const [path, setPath] = useState(() => window.location.pathname);
   useEffect(() => {

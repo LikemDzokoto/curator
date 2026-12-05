@@ -5,7 +5,7 @@ import { ColorType, CrosshairMode, LineStyle, createChart, type DeepPartial, typ
 export const lwTheme: DeepPartial<ChartOptions> = {
   layout: {
     background: { type: ColorType.Solid, color: "transparent" },
-    textColor: "#9b9b9b",
+    textColor: "#949e9c",
     fontFamily: "Geist Mono Variable, ui-monospace, monospace",
     fontSize: 11,
     attributionLogo: true,
@@ -15,8 +15,8 @@ export const lwTheme: DeepPartial<ChartOptions> = {
   timeScale: { borderColor: "rgba(255,255,255,0.09)", timeVisible: true, secondsVisible: false },
   crosshair: {
     mode: CrosshairMode.Magnet,
-    vertLine: { color: "rgba(252,114,255,0.5)", style: LineStyle.Dashed, labelBackgroundColor: "#fc72ff" },
-    horzLine: { color: "rgba(252,114,255,0.5)", style: LineStyle.Dashed, labelBackgroundColor: "#fc72ff" },
+    vertLine: { color: "rgba(151,252,227,0.5)", style: LineStyle.Dashed, labelBackgroundColor: "#97fce3" },
+    horzLine: { color: "rgba(151,252,227,0.5)", style: LineStyle.Dashed, labelBackgroundColor: "#97fce3" },
   },
   handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
   handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },

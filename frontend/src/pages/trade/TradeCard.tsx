@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { formatUnits, parseUnits, type PublicClient } from "viem";
 import { ArrowDown, Settings, ShieldAlert } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -10,7 +10,11 @@ import { Btn } from "@/components/m/kit";
 import { Modal } from "@/components/m/modal";
 import { TokenIcon, TokenPill } from "@/components/m/tokens";
 import { track } from "@/components/m/toast";
-import { opts, tickPrice, units } from "../common";
+import { vaultOpts, tickPrice, units } from "../common";
+import type { Options } from "@/data/hooks";
+
+/** Which vault the card trades: the page's ?vault= by default; the terminal sets the selected curator vault. */
+export const VaultOptsContext = createContext<Options>(vaultOpts);
 import type { Vault } from "../Pool";
 
 type Tab = "deposit" | "withdraw";
@@ -20,6 +24,7 @@ export function TradeCard({ initial = "deposit" }: { initial?: Tab }) {
   const [tab, setTab] = useState<Tab>(initial);
   const [slip, setSlip] = useState(DEFAULT_SLIPPAGE_BPS);
   const [gear, setGear] = useState(false);
+  const opts = useContext(VaultOptsContext);
   const v = useVault(opts);
   const s = v.status === "ready" ? (v.data as Vault) : null;
   return (
@@ -87,6 +92,7 @@ function Slippage({ value, onChange, onClose }: { value: number; onChange: (v: n
 
 function useBalances() {
   const { address } = useAccount();
+  const opts = useContext(VaultOptsContext);
   const dep = useDeployment(opts);
   const client = usePublicClient({ chainId: chainId as never }) as PublicClient | undefined;
   const d = dep.data?.kind === "ok" ? dep.data.deployment : undefined;
@@ -116,6 +122,7 @@ function Field({ label, children, foot }: { label: string; children: React.React
 const bigInput = "num w-full min-w-0 bg-transparent text-[34px] leading-tight text-fg outline-none placeholder:text-fg-4 disabled:opacity-60";
 
 function Deposit({ s, slip }: { s: Vault; slip: number }) {
+  const opts = useContext(VaultOptsContext);
   const dep = useDeposit(opts);
   const { address } = useAccount();
   const bal = useBalances();
@@ -244,6 +251,7 @@ function Deposit({ s, slip }: { s: Vault; slip: number }) {
 }
 
 function Withdraw({ s, slip }: { s: Vault; slip: number }) {
+  const opts = useContext(VaultOptsContext);
   const w = useWithdraw(opts);
   const { address } = useAccount();
   const [text, setText] = useState("");

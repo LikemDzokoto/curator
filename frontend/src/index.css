@@ -1,37 +1,50 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/inter-tight";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/archivo/wdth.css";
 
 :root {
-  /* Uniswap-style dark: near-black ground, white text, pink accent. */
-  --bg: #131313;
-  --raise: #1b1b1b;
-  --raise-2: #242424;
-  --well: #0e0e0e;
-  --line: rgb(255 255 255 / 0.07);
-  --line-2: rgb(255 255 255 / 0.13);
-  --fg: #ffffff;
-  --fg-2: #cecece;
-  --fg-3: #9b9b9b;
-  --fg-4: #5e5e5e;
-  --accent: #fc72ff;
-  --accent-hi: #fd96ff;
-  --accent-tint: rgb(252 114 255 / 0.12);
-  --good: #21c95e;
-  --good-tint: rgb(33 201 94 / 0.12);
-  --bad: #ff593c;
-  --bad-tint: rgb(255 89 60 / 0.12);
-  --warn: #ffbf17;
-  --warn-tint: rgb(255 191 23 / 0.12);
-  --pink: #ff37c7;
-  --blue: #4c82fb;
-  --paper-c: #fef4ff;
+  /* Curator: warm black and cream, with greens used as light (glow, field, actions, results).
+     See DESIGN.md. */
+  --bg: #0a0a09;
+  --raise: #0b1d19;
+  --raise-2: #123029;
+  --well: #07120f;
+  --line: rgb(151 252 227 / 0.11);
+  --line-2: rgb(151 252 227 / 0.2);
+  --fg: #f5f3ee;
+  --fg-2: #cfcdc7;
+  --fg-3: #8f8e8a;
+  --fg-4: #5c5b57;
+  --accent: #97fce3;
+  --accent-hi: #b9fdec;
+  --accent-tint: rgb(151 252 227 / 0.1);
+  --good: #50d2c1;
+  --good-tint: rgb(80 210 193 / 0.12);
+  --bad: #ed7088;
+  --bad-tint: rgb(237 112 136 / 0.12);
+  --warn: #f5c26b;
+  --warn-tint: rgb(245 194 107 / 0.12);
+  --sage: #447259;
+  --sage-hi: #77b694;
+  --deep: #0f3933;
+  --pink: #ed7088;
+  --blue: #50d2c1;
+  --paper-c: #f5f3ee;
+  /* A green gradient, turned into a horizon that rises from below the black. --earned (0..1) sets its strength. */
+  --earned: 0.5;
+  --hero: radial-gradient(120% 90% at 50% 115%, rgb(119 182 148 / calc(0.55 * var(--earned))) 0%, rgb(68 114 89 / calc(0.5 * var(--earned))) 28%, rgb(15 57 51 / calc(0.6 * var(--earned))) 52%, transparent 78%), #0a0a09;
+  --glass: rgb(15 57 51 / 0.42);
+  --glass-line: rgb(151 252 227 / 0.16);
+  --r-panel: 12px;
+  --r-float: 22px;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @theme inline {
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --font-sans: "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-display: "Archivo Variable", "Inter Tight Variable", ui-sans-serif, sans-serif;
 
   --color-bg: var(--bg);
   --color-raise: var(--raise);
@@ -53,11 +66,17 @@
   --color-warn: var(--warn);
   --color-warn-tint: var(--warn-tint);
   --color-paper: var(--paper-c);
-  --color-cream: #ffffff;
-  --color-sand: #e2e2e2;
-  --color-ink: #131313;
+  --color-cream: #f5f3ee;
+  --color-sand: #cfcdc7;
+  --color-ink: #0a0a09;
   --color-pink: var(--pink);
   --color-blue: var(--blue);
+  --color-deep: var(--deep);
+  --color-sage: var(--sage);
+  --color-sage-hi: var(--sage-hi);
+  --color-glass: var(--glass);
+  --radius-panel: var(--r-panel);
+  --radius-float: var(--r-float);
   --ease-out-strong: var(--ease);
 }
 
@@ -72,7 +91,12 @@
   }
   body {
     margin: 0;
-    background: var(--bg);
+    /* Black page with faint green light behind the glass, so the panels have something to frost. */
+    background:
+      radial-gradient(60% 40% at 85% 30%, rgb(15 57 51 / 0.35), transparent 70%),
+      radial-gradient(50% 40% at 10% 80%, rgb(15 57 51 / 0.25), transparent 70%),
+      var(--bg);
+    background-attachment: fixed;
     color: var(--fg);
     font-family: var(--font-sans);
     font-size: 14px;
@@ -81,7 +105,7 @@
   }
   ::selection {
     background: var(--accent);
-    color: #131313;
+    color: #0a0a09;
   }
   :focus-visible {
     outline: 2px solid var(--accent);
@@ -97,9 +121,11 @@
     letter-spacing: -0.01em;
   }
   .display {
-    font-family: var(--font-sans);
-    font-weight: 500;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-stretch: 88%;
     letter-spacing: -0.035em;
+    line-height: 0.95;
   }
   .display em, em.display {
     font-style: normal;
@@ -111,8 +137,27 @@
     letter-spacing: 0.12em;
     text-transform: uppercase;
   }
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    backdrop-filter: blur(20px) saturate(1.4);
+    border: 1px solid var(--glass-line);
+    box-shadow: inset 0 1px 0 rgb(245 243 238 / 0.06), 0 12px 40px rgb(0 0 0 / 0.55);
+  }
+  /* Deep-green glass with a mint hairline, floating on the black page. */
+  .panel {
+    background: linear-gradient(180deg, rgb(15 57 51 / 0.55), rgb(9 24 21 / 0.72));
+    -webkit-backdrop-filter: blur(22px) saturate(1.3);
+    backdrop-filter: blur(22px) saturate(1.3);
+    border: 1px solid rgb(151 252 227 / 0.14);
+    border-radius: var(--r-panel);
+    box-shadow: inset 0 1px 0 rgb(151 252 227 / 0.08), 0 20px 60px -30px rgb(0 0 0 / 0.8);
+  }
+  .panel-hover { transition: border-color 200ms var(--ease), box-shadow 200ms var(--ease), transform 200ms var(--ease); }
+  .panel-hover:hover { border-color: rgb(151 252 227 / 0.3); box-shadow: inset 0 1px 0 rgb(151 252 227 / 0.12), 0 0 32px -10px rgb(151 252 227 / 0.3); }
+  .text-glow { text-shadow: 0 0 24px rgb(151 252 227 / 0.35); }
   .grain {
-    background-image: radial-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px);
+    background-image: radial-gradient(rgb(245 243 238 / 0.05) 1px, transparent 1px);
     background-size: 22px 22px;
   }
 }
@@ -123,8 +168,8 @@
   to { opacity: 1; transform: none; }
 }
 @keyframes pulse-dot {
-  0%, 100% { box-shadow: 0 0 0 0 rgb(33 201 94 / 0.5); }
-  50% { box-shadow: 0 0 0 5px rgb(33 201 94 / 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgb(80 210 193 / 0.5); }
+  50% { box-shadow: 0 0 0 5px rgb(80 210 193 / 0); }
 }
 @keyframes dash {
   to { stroke-dashoffset: -24; }
@@ -147,6 +192,39 @@
   25% { transform: translateX(-3px); }
   75% { transform: translateX(3px); }
 }
+@keyframes tick-in {
+  from { opacity: 0; transform: translateY(0.35em); }
+}
+@keyframes tick-out {
+  to { opacity: 0; transform: translateY(-0.35em); }
+}
+@keyframes ping {
+  0% { transform: scale(1); opacity: 0.55; }
+  75%, 100% { transform: scale(3.2); opacity: 0; }
+}
+@keyframes breathe {
+  50% { opacity: 0.35; }
+}
+@keyframes stamp {
+  0% { opacity: 0; transform: scale(1.4) rotate(-8deg); }
+  40% { opacity: 1; transform: scale(0.96) rotate(-8deg); }
+  52% { transform: translateX(-3px) scale(1) rotate(-8deg); }
+  64% { transform: translateX(3px) rotate(-8deg); }
+  76% { transform: translateX(-2px) rotate(-8deg); }
+  88% { transform: translateX(1px) rotate(-8deg); }
+  100% { opacity: 1; transform: rotate(-8deg); }
+}
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(10px); }
+}
+.tick-in { animation: tick-in 380ms var(--ease) both; }
+.tick-out { animation: tick-out 200ms ease-in both; }
+.ping { transform-box: fill-box; transform-origin: center; animation: ping 1.8s var(--ease) infinite; }
+.breathe { animation: breathe 2.4s ease-in-out infinite; }
+.stamp { animation: stamp 900ms var(--ease) both; }
+.page-in { animation: page-in 320ms var(--ease) both; }
+.press { transition: transform 120ms var(--ease), background-color 200ms var(--ease), box-shadow 200ms var(--ease); }
+.press:active { transform: scale(0.98); }
 .rise { animation: rise 600ms var(--ease) both; }
 .pop { animation: pop 380ms var(--ease) both; }
 .shake { animation: shake 280ms ease-in-out 2; }

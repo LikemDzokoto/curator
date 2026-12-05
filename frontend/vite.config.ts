@@ -28,6 +28,29 @@ function deployments(): Plugin {
         res.setHeader("Content-Type", "application/json");
         res.end(readFileSync(replayFile));
       });
+      // Dev stand-in for the read-only log endpoint (agent/src/serve-log.ts): same files, public fields only.
+      server.middlewares.use("/log", (req, res) => {
+        const name = (req.url ?? "").split("?")[0].replace(/^\//, "");
+        const file = resolve(deploymentsDir, "../agent/data", name);
+        res.setHeader("Cache-Control", "no-store");
+        if (!/^(agent|rule)\.jsonl$/.test(name)) {
+          res.statusCode = 404;
+          res.end("not found");
+          return;
+        }
+        const keep = ["time", "kind", "reason", "rule", "model", "stress", "intent", "txHash", "bound", "receiptId"];
+        const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+        const lines = text.split("\n").flatMap((l) => {
+          try {
+            const o = JSON.parse(l);
+            return [JSON.stringify(Object.fromEntries(keep.filter((k) => o[k] !== undefined).map((k) => [k, o[k]])))];
+          } catch {
+            return [];
+          }
+        });
+        res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
+        res.end(lines.slice(-500).join("\n"));
+      });
       server.middlewares.use("/deployments", (req, res, next) => {
         const name = (req.url ?? "").split("?")[0].replace(/^\//, "");
         const file = resolve(deploymentsDir, name);

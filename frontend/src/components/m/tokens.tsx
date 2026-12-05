@@ -47,7 +47,7 @@ export function TokenPill({ symbol, onClick, active }: { symbol: string; onClick
       onClick={onClick}
       className={cn(
         "inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-line-2 bg-raise-2 pl-1.5 pr-3 text-[15px] font-medium text-fg transition-colors",
-        onClick && "hover:bg-[#2c2c2c]",
+        onClick && "hover:bg-[#1c2622]",
         active && "ring-1 ring-accent/50",
       )}
     >

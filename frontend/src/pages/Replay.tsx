@@ -9,7 +9,7 @@ import { NotReady, Panel, PanelHead, Pill } from "@/components/m/kit";
 import { LWChart } from "@/components/m/lw";
 
 const names: Record<string, string> = { a: "Passive full range", b: "Passive tight range", c: "Curator inside the Mandate", d: "Same curator, no bounds" };
-const colors: Record<string, string> = { a: "#5e5e5e", b: "#bdbdbd", c: "#ff37c7", d: "#4c82fb" };
+const colors: Record<string, string> = { a: "#5d7570", b: "#d1d9db", c: "#97fce3", d: "#77b694" };
 const n2 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const n0 = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 0 });
 const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${n2(Math.abs(v))}`;
@@ -105,11 +105,11 @@ function Terminal({ f, m }: { f: ReplayFile; m: Meta }) {
                 };
                 band(0);
                 band(1);
-                const price = chart.addSeries(LineSeries, { color: "#ffffff", lineWidth: 2, priceLineVisible: true, priceLineColor: "#fc72ff", lastValueVisible: true });
+                const price = chart.addSeries(LineSeries, { color: "#ffffff", lineWidth: 2, priceLineVisible: true, priceLineColor: "#97fce3", lastValueVisible: true });
                 price.setData(t.map((time, j) => ({ time: time as Time, value: p[j] })));
                 const near = (x: number) => t.reduce((b, v) => (Math.abs(v - x) < Math.abs(b - x) ? v : b), t[0]);
                 const marks: SeriesMarker<Time>[] = (f.receipts[who] ?? []).map((rc) => ({ time: near(rc.opened_at) as Time, position: "belowBar", color: colors[who], shape: "arrowUp", text: `#${rc.id} ${rc.receipt_usd == null ? "" : signed(rc.receipt_usd)}` }));
-                if (who === "c") for (const x of f.refused) marks.push({ time: near(x.time) as Time, position: "aboveBar", color: "#ff593c", shape: "square", text: x.error === "TooSoon" ? "too soon" : "over budget" });
+                if (who === "c") for (const x of f.refused) marks.push({ time: near(x.time) as Time, position: "aboveBar", color: "#ed7088", shape: "square", text: x.error === "TooSoon" ? "too soon" : "over budget" });
                 marks.sort((a, b) => (a.time as number) - (b.time as number));
                 createSeriesMarkers(price, marks);
                 const onMove = (e: { time?: Time }) => setHover(e.time === undefined ? null : { i: Math.max(0, t.indexOf(e.time as number)) });
