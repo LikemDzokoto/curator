@@ -7,6 +7,9 @@ export const chainId = chain.id;
 export const explorer = chain.blockExplorers?.default.url;
 /** Base URL of the read-only decision-log endpoint (agent/src/serve-log.ts). Empty: same origin (the dev server serves it). */
 export const LOG_URL = (import.meta.env.VITE_LOG_URL ?? "").replace(/\/$/, "");
+/** The agents' ENS names live on Ethereum Sepolia: <slug>.<VITE_ENS_LABEL or "curators">.eth. VITE_ENS_RPC_URL is a public Sepolia RPC. */
+export const ENS_LABEL = import.meta.env.VITE_ENS_LABEL || "curators";
+export const ENS_RPC = import.meta.env.VITE_ENS_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com";
 export const REPO = "https://github.com/LikemDzokoto/curator";
 
 export const addressUrl = (a: string) => (explorer ? `${explorer}/address/${a}` : undefined);

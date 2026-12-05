@@ -4,13 +4,13 @@ import { createPublicClient, formatUnits, http } from "viem";
 import { readStanding } from "./leaderboard";
 import { readToken } from "./state";
 import { parseDeployment, type Deployment } from "@/lib/deployment";
-import { chain, chainId, LOG_URL, rpc } from "@/lib/env";
+import { chain, chainId, ENS_LABEL, LOG_URL, rpc } from "@/lib/env";
 
 const client = createPublicClient({ chain, transport: http(rpc) });
 
 export const CURATORS = [
-  { key: "agent", slug: "alpha", short: "Alpha", name: "alpha.curators.eth", label: "AI agent", kind: "ai", model: "DeepSeek", blurb: "Reads the pool every hour and asks DeepSeek whether to move its range or hold. Code checks and signs; the model never builds a transaction." },
-  { key: "rule", slug: "rule", short: "Rule", name: "rule.curators.eth", label: "Simple rule, no AI", kind: "rule", model: "none", blurb: "No model. Keeps a range 1200 ticks wide and re-centres it only when the price has left it. The yardstick the AI has to beat." },
+  { key: "agent", slug: "alpha", short: "Alpha", name: `alpha.${ENS_LABEL}.eth`, label: "AI agent", kind: "ai", model: "DeepSeek", blurb: "Reads the pool every hour and asks DeepSeek whether to move its range or hold. Code checks and signs; the model never builds a transaction." },
+  { key: "rule", slug: "rule", short: "Rule", name: `rule.${ENS_LABEL}.eth`, label: "Simple rule, no AI", kind: "rule", model: "none", blurb: "No model. Keeps a range 1200 ticks wide and re-centres it only when the price has left it. The yardstick the AI has to beat." },
 ] as const;
 
 export const bySlug = (slug: string) => CURATORS.find((c) => c.slug === slug);

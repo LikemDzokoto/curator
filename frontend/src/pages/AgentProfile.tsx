@@ -11,6 +11,7 @@ import { TopBar, Footer } from "@/components/m/shell";
 import { Countdown, Flow, useNow } from "@/components/c/motion";
 import { AgentAvatar, BreakMeter, DecisionItem, KindBadge, ThoughtCard, TxLink, useThinking } from "@/components/c/agent";
 import { TradeCard, VaultOptsContext } from "./trade/TradeCard";
+import { sameAddress, useAccount, useEnsRecords } from "@/data/ens";
 import { AgentRace } from "./Home";
 
 type Tab = "overview" | "activity" | "receipts" | "limits" | "identity";
@@ -227,31 +228,46 @@ function Limits({ a }: { a: Agent }) {
 
 function Identity({ a }: { a: Agent }) {
   const { c, row } = a;
-  const rows: [string, React.ReactNode][] = [
+  const ens = useEnsRecords(c.name);
+  const account = useAccount(row?.d.curator);
+  const r = ens.data;
+  const named = !!r && Object.values(r).some(Boolean);
+  const revoked = account.data?.revoked;
+  const rows: [string, React.ReactNode, Check?][] = [
     ["ENS name", <a href={`https://sepolia.app.ens.domains/${c.name}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">{c.name} <ArrowUpRight className="size-3" /></a>],
-    ["Curator account", row ? <Addr a={row.d.curator} /> : "–"],
+    ["Signing key (addr)", r?.signer ? <Addr a={r.signer} /> : unset(ens.isLoading), account.data && r?.signer ? (sameAddress(r.signer, account.data.signer) ? "match" : "differs") : undefined],
+    ["Curator account (curator.contract)", r?.contract ? <Addr a={r.contract} /> : unset(ens.isLoading), row && r?.contract ? (sameAddress(r.contract, row.d.curator) ? "match" : "differs") : undefined],
+    ["Score (curator.score)", r?.score ? <span className="num">{r.score}</span> : unset(ens.isLoading)],
+    ["Limits (curator.limits)", r?.limits ? <code className="num break-all text-[12px] text-fg-2">{r.limits}</code> : unset(ens.isLoading)],
+    ["Page (curator.endpoint)", r?.endpoint ? <a href={r.endpoint} target="_blank" rel="noreferrer" className="break-all hover:text-accent">{r.endpoint}</a> : unset(ens.isLoading)],
     ["Vault (hook)", row ? <Addr a={row.d.hook} /> : "–"],
-    ["Chain", chain.name],
+    ["Vault chain", chain.name],
+    ["Status", revoked === undefined ? (row ? "–" : "not deployed") : revoked ? <span className="text-bad">revoked: it can sign nothing more, depositors can still withdraw</span> : <span className="text-good">active</span>],
     ["Last decision", row?.log[0] ? ago(row.log[0].time) : "–"],
-    ["Status", row ? (breaksOf(row) >= BREAK_LIMIT ? <span className="text-bad">{BREAK_LIMIT} breaks logged: the keeper revokes after verifying them</span> : <span className="text-good">active</span>) : "–"],
   ];
   return (
     <div>
       <p className="mb-3 text-[14px] text-fg-2">
-        Who the agent is. Its ENS name publishes its signing key, its curator contract, its limits, its page and its score. The registry only enrols a name whose records agree with each other.
+        Who the agent is. Its ENS name on Ethereum Sepolia publishes its signing key, its curator contract, its limits, its page and its score. The money lives on {chain.name}; the name points at it. Each record is checked against that chain.
       </p>
+      {!ens.isLoading && !named && (
+        <p className="mb-3 rounded-lg border border-line px-3 py-2 text-[13px] text-fg-3">{c.name} has no records yet: the names are registered after the vaults are deployed.</p>
+      )}
       <dl className="divide-y divide-line">
-        {rows.map(([k, v]) => (
-          <div key={k} className="grid grid-cols-[180px_1fr] gap-4 py-3 text-[14px]">
+        {rows.map(([k, v, check]) => (
+          <div key={k} className="grid grid-cols-[220px_1fr_auto] items-center gap-4 py-3 text-[14px]">
             <dt className="text-fg-3">{k}</dt>
             <dd className="min-w-0 text-fg">{v}</dd>
+            <dd className={cn("text-[12px]", check === "match" ? "text-good" : "text-bad")}>{check === "match" ? "✓ matches the chain" : check === "differs" ? "✗ differs from the chain" : ""}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-[12px] text-fg-4">The ENS records themselves (score, limits, ERC-8004 link) are read on the ENS app for now.</p>
     </div>
   );
 }
+
+type Check = "match" | "differs";
+const unset = (loading: boolean) => <span className="text-fg-4">{loading ? "reading…" : "not set"}</span>;
 
 function Addr({ a }: { a: string }) {
   const url = addressUrl(a);
