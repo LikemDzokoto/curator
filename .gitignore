@@ -37,3 +37,7 @@ __pycache__/
 # factory: never committed
 .factory/
 .claude/skills/
+
+# Local anvil run (scripts/local-up.sh): deployments and anvil state
+deployments/31337-*.json
+.local/

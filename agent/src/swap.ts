@@ -9,7 +9,7 @@ import { errorMessage } from "@/data/errors";
 import { sqrtPriceAtTick } from "@/data/math";
 import { readVaultState } from "@/data/state";
 import { run } from "./curate";
-import { connect, deploymentFile, root } from "./setup";
+import { connect, deploymentFile, LOOP_MS, root, vault } from "./setup";
 
 const WETH: Address = "0x4200000000000000000000000000000000000006";
 /** Furthest the target goes from the Chainlink tick: inside the guard's 150. */
@@ -17,7 +17,10 @@ export const MAX_OFFSET = 120;
 /** Most of each token one swap may spend. */
 export const MAX_WETH = 300_000_000_000_000n; // 0.0003
 export const MAX_USDC = 2_000_000n; // 2 mUSDC
-const INTERVAL_MS = 300_000;
+/** Swap size multiplier (SWAP_SCALE): a local vault holds far more than the testnet ones. */
+const SCALE = BigInt(process.env.SWAP_SCALE || 1);
+/** Every five minutes on testnet; LOOP_MS when set (a local anvil runs faster). */
+const INTERVAL_MS = process.env.LOOP_MS ? LOOP_MS : 300_000;
 
 const abi = parseAbi([
   "function swap((address,address,uint24,int24,address) key, bool zeroForOne, uint256 maxIn, uint160 sqrtPriceLimitX96) returns (int256)",
@@ -36,8 +39,8 @@ export function planSwap(poolTick: number, oracleTick: number, offset: number): 
 async function main() {
   const { client, wallet } = await connect("SWAPPER_PRIVATE_KEY");
   const me = wallet.account.address;
-  const { router } = JSON.parse(readFileSync(resolve(root, "deployments/1301-router.json"), "utf8")) as { router: Address };
-  const vaults = [deploymentFile("1301-agent.json"), deploymentFile("1301-rule.json")];
+  const { router } = JSON.parse(readFileSync(resolve(root, `deployments/${vault("router")}`), "utf8")) as { router: Address };
+  const vaults = [deploymentFile(vault("agent")), deploymentFile(vault("rule"))];
 
   const send = async (request: Record<string, unknown>) => {
     const hash = await wallet.writeContract(request as never);
@@ -48,11 +51,15 @@ async function main() {
   const balance = (token: Address) => client.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [me] });
 
   /** Tops up from the key's own ETH (wrap) and the mock token's public mint, and approves the router once. */
-  async function fund(token: Address) {
-    const most = token.toLowerCase() === WETH.toLowerCase() ? MAX_WETH : MAX_USDC;
+  async function fund(token: Address, d: (typeof vaults)[number]) {
+    // The deployment file also records `weth` (not in the Deployment type); canonical WETH when it is absent.
+    const weth = (d as { weth?: Address }).weth ?? WETH;
+    const isWeth = token.toLowerCase() === weth.toLowerCase();
+    const most = isWeth ? MAX_WETH * SCALE : MAX_USDC * SCALE;
     if ((await balance(token)) < most) {
-      if (most === MAX_WETH) await send({ address: token, abi, functionName: "deposit", value: MAX_WETH * 3n });
-      else await send({ address: token, abi, functionName: "mint", args: [me, MAX_USDC * 100n] });
+      // Canonical WETH is wrapped from ETH; the mock tokens (both of them on a local anvil) have a public mint.
+      if (token.toLowerCase() === WETH.toLowerCase()) await send({ address: token, abi, functionName: "deposit", value: most * 3n });
+      else await send({ address: token, abi, functionName: "mint", args: [me, most * 100n] });
     }
     if ((await client.readContract({ address: token, abi: erc20Abi, functionName: "allowance", args: [me, router] })) < most) {
       await send({ address: token, abi: erc20Abi, functionName: "approve", args: [router, maxUint256] });
@@ -67,7 +74,7 @@ async function main() {
       if (s.oracle.kind !== "ok") continue;
       const plan = planSwap(s.poolTick, s.oracle.tick, offset);
       if (!plan) continue;
-      const maxIn = await fund(plan.zeroForOne ? d.currency0 : d.currency1);
+      const maxIn = await fund(plan.zeroForOne ? d.currency0 : d.currency1, d);
       const key = (await client.readContract({ address: d.hook, abi: mandateHookAbi, functionName: "poolKey" } as never)) as {
         currency0: Address; currency1: Address; fee: number; tickSpacing: number; hooks: Address;
       };

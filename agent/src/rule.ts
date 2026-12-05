@@ -6,7 +6,7 @@ import { act, type Context } from "./act";
 import { checkSigner, pass, run } from "./curate";
 import { appendEntry } from "./log";
 import { positionOf, ruleRange, toMove } from "./moves";
-import { connect, deploymentFile } from "./setup";
+import { connect, deploymentFile, LOOP_MS, vault } from "./setup";
 
 export async function applyRule(ctx: Context, state: VaultState) {
   const position = positionOf(state.slots);
@@ -20,9 +20,9 @@ export async function applyRule(ctx: Context, state: VaultState) {
 
 async function main() {
   const { client, wallet } = await connect("RULE_PRIVATE_KEY");
-  const ctx: Context = { client, wallet, deployment: deploymentFile("1301-rule.json"), logPath: process.env.LOG_PATH ?? "data/rule.jsonl" };
+  const ctx: Context = { client, wallet, deployment: deploymentFile(vault("rule")), logPath: process.env.LOG_PATH ?? "data/rule.jsonl" };
   await checkSigner(ctx);
-  await run(() => pass(ctx, (state) => applyRule(ctx, state)));
+  await run(() => pass(ctx, (state) => applyRule(ctx, state)), LOOP_MS);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -7,7 +7,7 @@ import { act, type Context } from "./act";
 import { checkSigner, pass, run } from "./curate";
 import { cycle, type DecisionInput, type Options } from "./decide";
 import { positionOf, ruleRange, toMove, volatility } from "./moves";
-import { connect, deploymentFile } from "./setup";
+import { connect, deploymentFile, LOOP_MS, vault } from "./setup";
 import { appendEntry } from "./log";
 
 export async function decideAndAct(ctx: Context, state: VaultState, recentTicks: number[], opts: Options = {}) {
@@ -47,19 +47,19 @@ export async function decideAndAct(ctx: Context, state: VaultState, recentTicks:
 
 async function main() {
   const { client, wallet } = await connect("AGENT_PRIVATE_KEY");
-  const ctx: Context = { client, wallet, deployment: deploymentFile("1301-agent.json"), logPath: process.env.LOG_PATH ?? "data/agent.jsonl" };
+  const ctx: Context = { client, wallet, deployment: deploymentFile(vault("agent")), logPath: process.env.LOG_PATH ?? "data/agent.jsonl" };
   await checkSigner(ctx);
   // Pool ticks sampled every five minutes for the model; empty again after a restart.
   const ticks: number[] = [];
   let sampledAt = 0;
   await run(async () => {
     await pass(ctx, (state) => decideAndAct(ctx, state, [...ticks, state.poolTick]));
-    if (Date.now() - sampledAt >= 300_000) {
+    if (Date.now() - sampledAt >= Math.min(300_000, LOOP_MS)) {
       ticks.push((await readVaultState(ctx.client, ctx.deployment)).poolTick);
       if (ticks.length > 24) ticks.shift();
       sampledAt = Date.now();
     }
-  });
+  }, LOOP_MS);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

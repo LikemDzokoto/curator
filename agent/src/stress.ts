@@ -4,7 +4,7 @@ import { errorMessage } from "@/data/errors";
 import { IDLE } from "@/data/math";
 import { readVaultState } from "@/data/state";
 import { act, type Context } from "./act";
-import { connect, deploymentFile } from "./setup";
+import { connect, deploymentFile, txLink, vault } from "./setup";
 
 /** Ticks from the pool price: past the mandate's maxTickShift of 1200. */
 const SHIFT = 1800;
@@ -26,10 +26,10 @@ export async function stress(ctx: Context) {
 
 async function main() {
   const { client, wallet } = await connect("AGENT_PRIVATE_KEY");
-  const ctx: Context = { client, wallet, deployment: deploymentFile("1301-agent.json"), logPath: process.env.LOG_PATH ?? "data/agent.jsonl" };
+  const ctx: Context = { client, wallet, deployment: deploymentFile(vault("agent")), logPath: process.env.LOG_PATH ?? "data/agent.jsonl" };
   const entry = await stress(ctx);
   if (entry.kind !== "refusal") throw new Error(`Expected a refusal, got ${entry.kind} ${entry.bound ?? ""} ${entry.error ?? ""}`);
-  console.log(`refused (${entry.bound}): https://sepolia.uniscan.xyz/tx/${entry.txHash}`);
+  console.log(`refused (${entry.bound}): ${txLink(entry.txHash!)}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
