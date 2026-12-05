@@ -85,6 +85,11 @@ contract EnsV2 is Script {
 
     string public constant SCORE_KEY = "curator.score";
     string public constant CONTRACT_KEY = "curator.contract";
+    string public constant LIMITS_KEY = "curator.limits";
+    string public constant ENDPOINT_KEY = "curator.endpoint";
+    /// The values of Deploy.defaultMandate, as published text. The vault's mandate() is what is enforced.
+    string public constant LIMITS =
+        '{"maxTickShift":1200,"minWidth":600,"maxWidth":12000,"maxMoveBpsPerEpoch":5000,"maxRebalancesPerEpoch":4,"minRebalanceInterval":3600,"epochLength":86400,"priceBandTicks":150}';
 
     function commit() external {
         require(block.chainid == 11155111, "Ethereum Sepolia only");
@@ -123,6 +128,28 @@ contract EnsV2 is Script {
         _link(resolver, dnsName("alpha", label), alphaId, keeper);
         _link(resolver, dnsName("rule", label), ruleId, keeper);
         vm.stopBroadcast();
+    }
+
+    /// Publish each curator's account (from the deployment files), the mandate limits and the page's address (env
+    /// PUBLIC_URL). Run after DeployCuratorVaults and register().
+    function publish() external {
+        uint256 pk = vm.envUint("PRIVATE_KEY");
+        string memory endpoint = vm.envString("PUBLIC_URL");
+        string memory label = _label();
+        address resolver = resolverOf(vm.addr(pk), label);
+        string memory agent = vm.readFile("./deployments/1301-agent.json");
+        string memory rule = vm.readFile("./deployments/1301-rule.json");
+        vm.startBroadcast(pk);
+        _publish(resolver, dnsName("alpha", label), vm.parseJsonAddress(agent, ".curator"), endpoint);
+        _publish(resolver, dnsName("rule", label), vm.parseJsonAddress(rule, ".curator"), endpoint);
+        vm.stopBroadcast();
+    }
+
+    function _publish(address resolver, bytes memory name, address account, string memory endpoint) internal {
+        IPermissionedResolver r = IPermissionedResolver(resolver);
+        r.setText(name, CONTRACT_KEY, vm.toString(account));
+        r.setText(name, LIMITS_KEY, LIMITS);
+        r.setText(name, ENDPOINT_KEY, endpoint);
     }
 
     function _label() internal view returns (string memory) {

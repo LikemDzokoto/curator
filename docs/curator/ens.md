@@ -55,11 +55,13 @@ run --sig "register()"    # name, both subnames, signer addresses, keeper grants
 run --sig "identify()"    # two ERC-8004 entries
 # read ALPHA_ID and RULE_ID from the mined Registered events (not the simulated output)
 run --sig "link(uint256,uint256)" $ALPHA_ID $RULE_ID
+# after the vaults are deployed (deployments/1301-agent.json, 1301-rule.json); PUBLIC_URL is the page's address
+run --sig "publish()"
 ```
 
 Fork proof: `ENS_RPC_URL=<Sepolia RPC> forge test --match-path test/EnsV2.fork.t.sol`
 
 ## Still open
-- `curator.contract` (needs the deployed CuratorAccounts), limits, endpoint and score records, and registry enrolment
-  are not published by this script. AC-8.7 is only met once those real transactions exist.
+- `publish()` writes `curator.contract`, `curator.limits` and `curator.endpoint`; the keeper writes `curator.score` and
+  needs `ALPHA_ID` and `RULE_ID`. Registry enrolment is not built.
 - After the real run, repeat one refused keeper write against testnet with `cast call --from $KEEPER`.

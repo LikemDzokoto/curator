@@ -65,7 +65,12 @@ services:
       ENS_RPC_URL: ${ENS_RPC_URL:-}
       KEEPER_PRIVATE_KEY: ${KEEPER_PRIVATE_KEY:-}
       LOG_PATH: /data/keeper.jsonl
-      HEALTH_REQUIRES: RPC_URL,ENS_RPC_URL,KEEPER_PRIVATE_KEY
+      AGENT_LOG: /data/agent.jsonl
+      RULE_LOG: /data/rule.jsonl
+      ALPHA_ID: ${ALPHA_ID:-}
+      RULE_ID: ${RULE_ID:-}
+      ENS_LABEL: ${ENS_LABEL:-curators}
+      HEALTH_REQUIRES: RPC_URL,ENS_RPC_URL,KEEPER_PRIVATE_KEY,ALPHA_ID,RULE_ID
 
 
 volumes:
