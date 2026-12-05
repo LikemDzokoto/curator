@@ -64,7 +64,7 @@ contract DeployTestnet is Deploy {
     }
 
     /// @dev Approvals go in before `initialize`, so nothing sits between it and the first deposit.
-    function _beforePoolInit(Deployment memory d) internal override {
+    function _beforePoolInit(Deployment memory d) internal virtual override {
         IERC20(d.usdc).approve(d.hook, type(uint256).max);
         IERC20(d.weth).approve(d.hook, type(uint256).max);
     }
