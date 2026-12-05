@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "llm:check": "vitest run test/llm.live.test.ts"
   },
   "dependencies": {
     "viem": "2.58.8"

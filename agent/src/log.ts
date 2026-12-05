@@ -5,7 +5,7 @@ import type { Hex } from "viem";
 /** One line of the append-only decision log (ADR 0014). Bigints are stored as decimal strings. */
 export type LogEntry = {
   time: string;
-  /** "refusal" only for a transaction mined as reverted by the hook (GLOSSARY.md). "hold" arrives with the LLM. */
+  /** "refusal" only for a transaction mined as reverted by the hook (GLOSSARY.md). "hold" sends nothing; its `error` is the cause, if the model did not choose it. */
   kind: "move" | "hold" | "refusal" | "error";
   reason: string;
   /** What the simple rule would have done. */
