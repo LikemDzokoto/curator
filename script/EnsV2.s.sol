@@ -2,6 +2,7 @@
 pragma solidity 0.8.26;
 
 import {Script, console} from "forge-std/Script.sol";
+import {CuratorRegistry, IUniversalResolver, IAgentRegistry} from "./curator/CuratorRegistry.sol";
 
 // Interfaces written from the Sourcify-verified ENSv2 Sepolia sources (see docs/curator/ens.md).
 struct Grant {
@@ -150,6 +151,34 @@ contract EnsV2 is Script {
         r.setText(name, CONTRACT_KEY, vm.toString(account));
         r.setText(name, LIMITS_KEY, LIMITS);
         r.setText(name, ENDPOINT_KEY, endpoint);
+    }
+
+    /// Deploy the curator registry and enrol both names. Run after publish(). ALPHA_ID and RULE_ID are the agent ids.
+    function enroll() external {
+        string memory label = _label();
+        vm.startBroadcast(vm.envUint("PRIVATE_KEY"));
+        CuratorRegistry registry = newRegistry();
+        _enroll(registry, "alpha", label, vm.envAddress("ALPHA_SIGNER"), "./deployments/1301-agent.json", vm.envUint("ALPHA_ID"));
+        _enroll(registry, "rule", label, vm.envAddress("RULE_SIGNER"), "./deployments/1301-rule.json", vm.envUint("RULE_ID"));
+        vm.stopBroadcast();
+        console.log("curator registry", address(registry));
+    }
+
+    function newRegistry() public returns (CuratorRegistry) {
+        return new CuratorRegistry(IUniversalResolver(UNIVERSAL_RESOLVER), IAgentRegistry(IDENTITY), IDENTITY_7930);
+    }
+
+    function _enroll(
+        CuratorRegistry registry,
+        string memory sub,
+        string memory label,
+        address signer,
+        string memory file,
+        uint256 agentId
+    ) internal {
+        bytes memory dns = dnsName(sub, label);
+        address account = vm.parseJsonAddress(vm.readFile(file), ".curator");
+        registry.enroll(dns, registry.namehash(dns), string.concat(sub, ".", label, ".eth"), signer, account, agentId);
     }
 
     function _label() internal view returns (string memory) {

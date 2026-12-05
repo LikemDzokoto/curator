@@ -21,13 +21,14 @@ These 16 commits were made after this event opened (3 Dec 17:00 UTC) but belong 
 | Simple-rule curator (no model) | `agent/src/rule.ts`, `moves.ts` |
 | Settlement, synthetic swaps, labelled stress run | `agent/src/settle.ts`, `swap.ts`, `stress.ts` |
 | ENS names, records and narrow keeper rights | `script/EnsV2.s.sol`, `test/EnsV2.fork.t.sol`, [docs/curator/ens.md](docs/curator/ens.md) |
+| ENS curator registry: enrolment checks name, key, contract and ERC-8004 link | `script/curator/CuratorRegistry.sol`, `test/CuratorRegistry.t.sol` |
 | Keeper: score to ENS, revoke and unlink at three verified breaks | `agent/src/keeper.ts`, `keeper-core.ts` |
 | Leaderboard and bare page | `frontend/src/data/leaderboard.ts`, `frontend/src/pages/Curator.tsx` |
 | Deployment | `deploy/`, [DEPLOY.md](DEPLOY.md) |
 
 Pre-existing files edited this week include `script/Deploy.s.sol`, `script/DeployTestnet.s.sol` (configurable deposit and output path), `frontend/src/App.tsx` and `frontend/vite.config.ts`.
 
-Not built: the ENS curator registry contract (enrolment with on-chain checks), and a vault created by the depositor for a chosen curator (each curator has one pre-made vault).
+Not built: a vault created by the depositor for a chosen curator (each curator has one pre-made vault).
 
 ## How it works
 

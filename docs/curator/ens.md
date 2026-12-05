@@ -57,11 +57,14 @@ run --sig "identify()"    # two ERC-8004 entries
 run --sig "link(uint256,uint256)" $ALPHA_ID $RULE_ID
 # after the vaults are deployed (deployments/1301-agent.json, 1301-rule.json); PUBLIC_URL is the page's address
 run --sig "publish()"
+# deploys the curator registry and enrols both names; needs ALPHA_ID and RULE_ID in the environment
+run --sig "enroll()"
 ```
 
 Fork proof: `ENS_RPC_URL=<Sepolia RPC> forge test --match-path test/EnsV2.fork.t.sol`
 
 ## Still open
 - `publish()` writes `curator.contract`, `curator.limits` and `curator.endpoint`; the keeper writes `curator.score` and
-  needs `ALPHA_ID` and `RULE_ID`. Registry enrolment is not built.
+  needs `ALPHA_ID` and `RULE_ID`. `enroll()` records both in
+  `CuratorRegistry`, which checks what each name says; it cannot read the vault on Unichain Sepolia.
 - After the real run, repeat one refused keeper write against testnet with `cast call --from $KEEPER`.

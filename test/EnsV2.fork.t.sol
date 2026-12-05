@@ -3,6 +3,7 @@ pragma solidity 0.8.26;
 
 import {Test} from "forge-std/Test.sol";
 import {EnsV2, IPermissionedResolver as R, IRegistryV2 as Reg} from "../script/EnsV2.s.sol";
+import {CuratorRegistry} from "../script/curator/CuratorRegistry.sol";
 
 interface IUniversalResolver {
     function resolve(bytes calldata name, bytes calldata data) external view returns (bytes memory, address);
@@ -146,5 +147,16 @@ contract EnsV2ForkTest is Test, EnsV2 {
         (bool ok, bytes memory out) = target.call(data);
         assertFalse(ok, "keeper write succeeded");
         assertEq(bytes4(out), expected, "unexpected revert reason");
+    }
+
+    function test_AC_8_6_forkRehearsal_registryEnrolsAgainstRealEns() public onFork {
+        (string memory label,, uint256 a,) = _setUpNames();
+        bytes memory dns = dnsName("alpha", label);
+        address account = address(0xACC0);
+        address resolver = resolverOf(owner, label);
+        vm.prank(owner);
+        R(resolver).setText(dns, CONTRACT_KEY, vm.toString(account));
+        CuratorRegistry registry = this.newRegistry();
+        registry.enroll(dns, registry.namehash(dns), string.concat("alpha.", label, ".eth"), alphaSigner, account, a);
     }
 }
