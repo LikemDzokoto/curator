@@ -193,6 +193,10 @@ contract Deploy is Script {
         });
     }
 
+    function _deploymentPath() internal view virtual returns (string memory) {
+        return string.concat("./deployments/", vm.toString(block.chainid), ".json");
+    }
+
     function _write(Deployment memory d, uint256 startBlock) internal {
         string memory k = "deployment";
         vm.serializeUint(k, "chainId", block.chainid);
@@ -211,7 +215,7 @@ contract Deploy is Script {
         vm.serializeAddress(k, "curator", d.curator);
         vm.serializeAddress(k, "initializer", d.initializer);
         string memory json = vm.serializeUint(k, "deploymentBlock", startBlock);
-        string memory path = string.concat("./deployments/", vm.toString(block.chainid), ".json");
+        string memory path = _deploymentPath();
         vm.writeJson(json, path);
         console.log("wrote", path);
     }

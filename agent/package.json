@@ -6,13 +6,15 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "llm:check": "vitest run test/llm.live.test.ts"
+    "llm:check": "vitest run test/llm.live.test.ts",
+    "gonogo": "tsx --env-file-if-exists=../.env src/gonogo.ts"
   },
   "dependencies": {
     "viem": "2.58.8"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
+    "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   }
