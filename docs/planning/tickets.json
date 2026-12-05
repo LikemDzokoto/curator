@@ -1,0 +1,382 @@
+[
+ {
+  "id": 64,
+  "title": "Testnet go/no-go: fresh vault script and runbook",
+  "milestone": 1,
+  "deps": [
+   21
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-2.1"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "A command that sends one refused and one accepted intent on Unichain Sepolia with separate deployer and agent keys (CURATOR from env), writing deployments/1301-agent.json. Write docs/curator/gonogo.md. The operator runs every broadcasting command; do not send testnet transactions. This first vault uses an EOA curator and is a throwaway; the revert is proven again on the final vaults."
+ },
+ {
+  "id": 65,
+  "title": "Docker Compose files and server runbook",
+  "milestone": 1,
+  "deps": [
+   21
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-3.8"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "Dockerfile(s), compose with agent, swapper and web services, env example (no values), health checks, log volume, rollback. Prepare only; never reach the server. Services also: rule curator loop and keeper.",
+  "role": "deployment"
+ },
+ {
+  "id": 66,
+  "title": "DeepSeek decision client",
+  "milestone": 1,
+  "deps": [
+   21
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-3.3",
+   "AC-3.4",
+   "AC-3.8"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "OpenAI-compatible call to https://api.deepseek.com/chat/completions, response_format json_object (prompt says json and shows the shape), model from LLM_MODEL default deepseek-flash, key LLM_API_KEY. Inputs per ADR 0013. Error, timeout over 60 s, blank or unparseable answer gives HOLD with cause. Fake only at the HTTP boundary in tests; add a manual live check command."
+ },
+ {
+  "id": 67,
+  "title": "ENSv2 spike: register the name and prove narrow write rights",
+  "milestone": 1,
+  "deps": [],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-9.2",
+   "AC-8.7"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "Read the current ENSv2 Sepolia docs and contracts (interfaces changed 15 Sep). Check curators.eth availability, fallback mandatecurators.eth; subnames per curator. Script registration and a keeper permission limited to the score and link records; prove other writes revert on a fork or testnet. The operator runs every broadcasting command. Write findings to docs/curator/ens.md. If it cannot work, report blocked; never fake. Write from the ENSIP specs."
+ },
+ {
+  "id": 68,
+  "title": "CuratorAccount: ERC-1271 curator with revoke switch",
+  "milestone": 2,
+  "deps": [
+   64
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-10.1",
+   "AC-10.3",
+   "AC-10.7"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "New contract outside src/ (contracts/), per ADR 0017, with forge tests against the real hook: revoked gives BadSignature, nonce and positions unchanged, withdraw works; only keeper or operator can revoke; irreversible."
+ },
+ {
+  "id": 69,
+  "title": "Two-vault deploy script with curator accounts",
+  "milestone": 2,
+  "deps": [
+   68
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-2.1",
+   "AC-8.1"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "Deploy a CuratorAccount, hook and pool per curator (agent, rule), first deposit from a non-curator key, deployments files. Runbook; the operator broadcasts."
+ },
+ {
+  "id": 70,
+  "title": "Decision loop and decision log",
+  "milestone": 2,
+  "deps": [
+   66,
+   69
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-3.1",
+   "AC-3.2",
+   "AC-3.5",
+   "AC-3.6",
+   "AC-3.8"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "Cycle: read, compute rule choice, ask model, pre-check, sign, submit, append log (ADR 0014). Keep entries across restart, respect the 1 hour interval, never reuse a nonce. Signs for the vault's CuratorAccount (ERC-1271)."
+ },
+ {
+  "id": 71,
+  "title": "Rule curator loop",
+  "milestone": 2,
+  "deps": [
+   70
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-3.11"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "Same loop with the simple rule instead of the model, own key, curator contract and vault."
+ },
+ {
+  "id": 72,
+  "title": "Settlement and price guard handling",
+  "milestone": 2,
+  "deps": [
+   70
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-4.3",
+   "AC-4.1"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "Settle due receipts; leave open and record why when price is outside the band or the oracle is stale; retry later."
+ },
+ {
+  "id": 73,
+  "title": "Synthetic swap driver",
+  "milestone": 2,
+  "deps": [
+   69
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-4.1"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "Script with its own key that swaps in the testnet pool to create fees and keeps the pool within the band of Chainlink. Capped size and rate; everything labelled synthetic. Drive both pools the same way."
+ },
+ {
+  "id": 74,
+  "title": "Labelled stress run for refusals",
+  "milestone": 2,
+  "deps": [
+   70
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-2.1",
+   "AC-2.3"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "Command that asks for an out-of-mandate move, sends it and logs it with the stress flag."
+ },
+ {
+  "id": 75,
+  "title": "ENS curator registry contract",
+  "milestone": 3,
+  "deps": [
+   67,
+   68
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-8.6",
+   "AC-8.9"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "Outside src/. Enrol and refresh check name, signing key, curator contract and ERC-8004 link; never read inside a swap."
+ },
+ {
+  "id": 76,
+  "title": "Publish curator names, ERC-8004 links and enrolment",
+  "milestone": 3,
+  "deps": [
+   69,
+   75
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-8.1",
+   "AC-8.7"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "Scripts for registration, records (signing address, curator contract, limits, endpoint), two-way ERC-8004 link, enrolment, for both curators. The operator broadcasts."
+ },
+ {
+  "id": 77,
+  "title": "Keeper writes scores to names",
+  "milestone": 3,
+  "deps": [
+   71,
+   72,
+   76
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-9.1",
+   "AC-9.4",
+   "AC-9.5"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "Score from on-chain receipts, narrow rights only, retries, no duplicate writes, signed negatives."
+ },
+ {
+  "id": 78,
+  "title": "Keeper counts breaks, revokes and clears links",
+  "milestone": 3,
+  "deps": [
+   74,
+   77
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-10.2",
+   "AC-10.4",
+   "AC-10.6"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "Only mined verified mandate-bound reverts count (stress runs count); revoke at 3; clear links; retry a failed clear. Test threshold behaviour on a fork."
+ },
+ {
+  "id": 79,
+  "title": "Leaderboard from both vaults' receipts",
+  "milestone": 3,
+  "deps": [
+   71,
+   72
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-5.1",
+   "AC-5.3",
+   "AC-5.5"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "Pure functions: each curator's total is the sum of its own vault's on-chain receipts, 0 on HOLD, doing nothing is 0; unreadable receipts are 'not available', never computed."
+ },
+ {
+  "id": 80,
+  "title": "Curator page: vault, limits and states",
+  "milestone": 3,
+  "deps": [
+   70
+  ],
+  "ui": true,
+  "parallel_ok": true,
+  "covers": [
+   "AC-1.1",
+   "AC-1.2",
+   "AC-1.3",
+   "AC-1.4",
+   "AC-1.6"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "New plain Curator page following frontend/SCREENS.md and the existing look."
+ },
+ {
+  "id": 81,
+  "title": "Deploy the full stack publicly",
+  "milestone": 3,
+  "deps": [
+   65,
+   78
+  ],
+  "ui": false,
+  "parallel_ok": true,
+  "covers": [
+   "AC-1.5",
+   "AC-3.9"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "Update compose and runbook for the finished page; the operator runs it. Verify load time at the public URL.",
+  "role": "deployment"
+ },
+ {
+  "id": 82,
+  "title": "Submission files",
+  "milestone": 4,
+  "deps": [
+   81
+  ],
+  "ui": false,
+  "parallel_ok": false,
+  "covers": [
+   "AC-6.1",
+   "AC-6.2",
+   "AC-6.3",
+   "AC-6.4",
+   "AC-6.5",
+   "AC-6.6"
+  ],
+  "acceptance": [
+   "Tests named for each covered criterion pass",
+   "No key or secret in code, logs or output"
+  ],
+  "body": "README old/new split (tag, boundary, 16 overlap commits, code lines), FEEDBACK.md draft, AI-use statement (Claude Code for development, DeepSeek as the agent model, the operator's own decisions), video script. Copy requirements and tickets into docs/planning (never HANDOFF.md). The commit scan rejects 64-hex values: leave marked places for transaction links and tell the operator to add them; do not disguise or split hashes."
+ }
+]

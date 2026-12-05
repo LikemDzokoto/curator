@@ -1,3 +1,82 @@
+# Curator
+
+**An AI curator that can only move a Uniswap v4 position inside limits the pool itself enforces, with every move scored against doing nothing.** The claim is accountability, not skill: the AI may lose, and the page says so when it does.
+
+ETHGlobal Agentic Markets. Uniswap, "Build with Uniswap: Continuity", starting point **Extend Open Source**. Partners: Uniswap and ENS.
+
+## What is old and what is new
+
+**Pre-existing (UHI11 hookathon), tag `uhi11-submission` at `7990722`:** `MandateHook` (signed intents, price guard, Decision Receipts, passive fallback), its libraries and tests, the Unichain Sepolia deployment and the front-end app. Everything from "# Mandate" below describes that work. `src/` is unchanged since the tag.
+
+These 16 commits were made after this event opened (3 Dec 17:00 UTC) but belong to the UHI11 submission and are counted as pre-existing:
+`c914924` `e9965a0` `2b28acb` `a699f1d` `0fbb2ad` `e221ec1` `5251909` `5ea56fa` `086efe1` `0a20d54` `cdbb0d6` `12ef526` `819d67d` `67bfdc8` `59c80c3` `7990722`
+
+**New for this event** (`git diff uhi11-submission..HEAD`):
+
+| Part | Where |
+|---|---|
+| Revocable ERC-1271 curator account | `script/curator/CuratorAccount.sol`, `test/CuratorAccount.t.sol` |
+| Two vaults, one per curator | `script/DeployCuratorVaults.s.sol` |
+| AI curator (DeepSeek chooses MOVE or HOLD and the range; code sizes, checks, signs) | `agent/src/loop.ts`, `decide.ts`, `act.ts` |
+| Simple-rule curator (no model) | `agent/src/rule.ts`, `moves.ts` |
+| Settlement, synthetic swaps, labelled stress run | `agent/src/settle.ts`, `swap.ts`, `stress.ts` |
+| ENS names, records and narrow keeper rights | `script/EnsV2.s.sol`, `test/EnsV2.fork.t.sol`, [docs/curator/ens.md](docs/curator/ens.md) |
+| Keeper: score to ENS, revoke and unlink at three verified breaks | `agent/src/keeper.ts`, `keeper-core.ts` |
+| Leaderboard and bare page | `frontend/src/data/leaderboard.ts`, `frontend/src/pages/Curator.tsx` |
+| Deployment | `deploy/`, [DEPLOY.md](DEPLOY.md) |
+
+Pre-existing files edited this week include `script/Deploy.s.sol`, `script/DeployTestnet.s.sol` (configurable deposit and output path), `frontend/src/App.tsx` and `frontend/vite.config.ts`.
+
+Not built: the ENS curator registry contract (enrolment with on-chain checks), and a vault created by the depositor for a chosen curator (each curator has one pre-made vault).
+
+## How it works
+
+1. Each vault's immutable `curator` is a `CuratorAccount`. It accepts its signer's EIP-712 `Rebalance` until the keeper or operator revokes it, permanently. It holds no funds.
+2. Hourly, each curator decides. The hook enforces the limits whatever the curator says.
+3. Each executed move opens a Decision Receipt, settled an hour later against not moving.
+4. The keeper writes the total to the curator's ENS name (`curator.score`). At three verified mandate-bound reverts it revokes the account and clears the name's links.
+
+## The hook, in code
+
+| What | Where |
+|---|---|
+| Signature check (ERC-1271 or EOA) | [`_verifyIntent`](src/MandateHook.sol#L379), [`IntentSig.isValid`](src/libraries/IntentSig.sol#L13) |
+| Execute a signed move | [`executeRebalance`](src/MandateHook.sol#L392) |
+| Limits | [`BoundsCheck.checkMove`](src/libraries/BoundsCheck.sol#L71) |
+| Settle a receipt | [`settleReceipt`](src/MandateHook.sol#L511), [`ReceiptOps.settle`](src/libraries/ReceiptOps.sol#L53) |
+
+## Testnet transactions
+
+To be filled in from the real deployment (Unichain Sepolia unless noted).
+
+| What | Transaction |
+|---|---|
+| A refused (reverted) move, labelled stress test | TODO |
+| An executed move | TODO |
+| A settled receipt | TODO |
+| Revocation | TODO |
+| ENS registration, links, records (Ethereum Sepolia) | TODO |
+
+## Honest limits
+
+- Testnet. Prices, trades and mock USDC are synthetic: our own script swaps in both pools. No real users.
+- A score over a few hours of synthetic trading says nothing about skill.
+- **The keeper is trusted.** It carries receipts and refusals from Unichain Sepolia to Ethereum Sepolia and counts breaks off chain. Neither chain checks why it revoked or what it wrote.
+- **ENS enforces nothing.** The keeper's write right limits which record it may write, not the value, and covers that key on both names.
+- Refusals shown in the demo come from stress runs we asked for.
+
+## Run the checks
+
+```sh
+forge test
+npm --prefix agent ci && npm --prefix agent test
+npm --prefix frontend ci && npm --prefix frontend test
+```
+
+Planning documents: [ARCHITECTURE.md](ARCHITECTURE.md), `docs/adr/0012`–`0018`, [docs/planning](docs/planning).
+
+---
+
 # Mandate
 
 ![Walkthrough: deposit, a refused curator move, a passing move signed and executed, a replayed intent refused, a receipt settled, a withdrawal, the 14-day replay](docs/media/demo.gif)
