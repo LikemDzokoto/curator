@@ -2,6 +2,7 @@ import { usePath } from "@/lib/router";
 import { Toasts } from "@/components/m/toast";
 import { Landing } from "@/pages/landing/Landing";
 import { Pool } from "@/pages/Pool";
+import { Curator } from "@/pages/Curator";
 import { MandatePage } from "@/pages/Mandate";
 import { Receipts } from "@/pages/Receipts";
 import { Refused } from "@/pages/Refused";
@@ -11,6 +12,7 @@ import { Docs } from "@/pages/Docs";
 
 const pages: Record<string, () => React.JSX.Element> = {
   "/": Landing,
+  "/curator": Curator,
   "/pool": Pool,
   "/mandate": MandatePage,
   "/receipts": Receipts,

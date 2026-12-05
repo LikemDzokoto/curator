@@ -51,4 +51,8 @@ Withdraw at any time, including while a receipt is open. Same wallet states as P
 - Testnet prices and mock USDC are labelled synthetic; the two pools are driven by the same swap script.
 - No claim that the AI has skill or that ENS enforces anything.
 
-Full acceptance criteria are in the factory's requirements (US-1 to US-9).
+## What exists now
+
+`src/pages/Curator.tsx` at `/curator` is a bare, unstyled skeleton. Data: `src/data/leaderboard.ts` (standings, the behind sentence), `readReceipts`, `/deployments/1301-agent.json` and `1301-rule.json`, and the decision logs at `/log/agent.jsonl` and `/log/rule.jsonl`.
+
+Still to build: plain-words limits from `mandate()`, the refusal block above the fold, ENS records and match checks, revoked status (`revoked()` on the curator account), price guard and stale states.

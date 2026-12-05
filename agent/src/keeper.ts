@@ -11,7 +11,7 @@ import { sepolia } from "viem/chains";
 import { mandateHookAbi } from "@/abi/MandateHook";
 import { rebalanceTypedData, type RebalanceIntent } from "@/data/curator";
 import { errorMessage } from "@/data/errors";
-import { readReceipts } from "@/data/receipts";
+import { readStanding } from "@/data/leaderboard";
 import { readToken } from "@/data/state";
 import { readTxResult } from "@/data/tx";
 import type { Deployment } from "@/lib/deployment";
@@ -81,9 +81,8 @@ async function main() {
       readLog: () => readLog(c.log),
       isVerifiedBreak: (hash) => isVerifiedBreak(client, d, hash),
       score: async () => {
-        const [receipts, token1] = await Promise.all([readReceipts(client, d), readToken(client, d.currency1)]);
-        const settled = receipts.kind === "list" ? receipts.receipts.flatMap((r) => (r.status === "settled" ? [r.value.raw] : [])) : [];
-        return { total: settled.reduce((a, b) => a + b, 0n), decisions: settled.length, decimals: token1.decimals, unit: token1.symbol };
+        const [{ standing }, token1] = await Promise.all([readStanding(client, d), readToken(client, d.currency1)]);
+        return { total: standing.total, decisions: standing.decisions, decimals: token1.decimals, unit: token1.symbol };
       },
       revoked: () => client.readContract({ address: d.curator, abi: curatorAbi, functionName: "revoked" }),
       revoke: async (reason) => {

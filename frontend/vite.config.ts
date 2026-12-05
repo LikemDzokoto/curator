@@ -7,7 +7,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
 
 const deploymentsDir = resolve(fileURLToPath(new URL(".", import.meta.url)), "../deployments");
-const fileName = /^\d+\.json$/; // 31337.json, 1301.json; never 31337.example.json
+const fileName = /^\d+(-agent|-rule)?\.json$/; // 31337.json, 1301.json, 1301-agent.json; never 31337.example.json
 const replayFile = resolve(deploymentsDir, "../evidence/results.json");
 
 /**
