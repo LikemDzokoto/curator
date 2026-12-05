@@ -1,6 +1,6 @@
 import { erc20Abi, parseEventLogs, type Abi, type Account, type Address, type Hex, type PublicClient, type WalletClient } from "viem";
 import { mandateHookAbi } from "@/abi/MandateHook";
-import { toOutcome, type Refusal } from "./errors";
+import { errorMessage, toOutcome, type Refusal } from "./errors";
 
 /** A contract call that has been prepared and not sent. Nothing about it is stored anywhere. */
 export type Call = { address: Address; abi: Abi; functionName: string; args: readonly unknown[]; label: string };
@@ -69,7 +69,7 @@ export async function readTxResult(client: PublicClient, hash: Hex, hook: Addres
     }
     return { kind: "mined", status: "reverted", hash, blockNumber: r.blockNumber, events: [], refusal };
   } catch (e) {
-    return { kind: "failed", message: e instanceof Error ? e.message : String(e) };
+    return { kind: "failed", message: errorMessage(e) };
   }
 }
 
