@@ -47,7 +47,7 @@ contract DeployTestnet is Deploy {
         d.weth = WETH;
 
         vm.startBroadcast(_pk);
-        IWETH9(WETH).deposit{value: WRAP}();
+        IWETH9(WETH).deposit{value: vm.envOr("WRAP_WEI", _defaultWrap())}();
         MandateMockToken usdc = new MandateMockToken("Mock USDC", "mUSDC", 6);
         usdc.mint(deployer, MOCK_USDC_SUPPLY);
         d.usdc = address(usdc);
@@ -63,21 +63,32 @@ contract DeployTestnet is Deploy {
         console.log("perfFeeBps", MandateHook(d.hook).mandate().perfFeeBps);
     }
 
+    /// @dev ETH wrapped when WRAP_WEI is unset.
+    function _defaultWrap() internal pure virtual returns (uint256) {
+        return WRAP;
+    }
+
+    /// @dev WETH in the first deposit when FIRST_DEPOSIT_WEI is unset.
+    function _defaultFirstDeposit() internal pure virtual returns (uint256) {
+        return FIRST_DEPOSIT_WETH;
+    }
+
     /// @dev Approvals go in before `initialize`, so nothing sits between it and the first deposit.
     function _beforePoolInit(Deployment memory d) internal virtual override {
         IERC20(d.usdc).approve(d.hook, type(uint256).max);
         IERC20(d.weth).approve(d.hook, type(uint256).max);
     }
 
-    /// @dev 0.02 WETH and the mock USDC it is worth at the feed's price.
+    /// @dev FIRST_DEPOSIT_WEI of WETH (default `_defaultFirstDeposit`) and the mock USDC it is worth at the feed's price.
     function _firstDeposit(Deployment memory d, address to) private {
         (, int256 answer,,,) = AggregatorV3Interface(d.aggregator).latestRoundData();
         uint8 feedDecimals = AggregatorV3Interface(d.aggregator).decimals();
+        uint256 w = vm.envOr("FIRST_DEPOSIT_WEI", _defaultFirstDeposit());
         // forge-lint: disable-next-line(unsafe-typecast)
-        uint256 u = FullMath.mulDiv(FIRST_DEPOSIT_WETH, uint256(answer) * 1e6, 10 ** (uint256(feedDecimals) + 18));
-        (uint256 a0, uint256 a1) = d.usdc < d.weth ? (u, FIRST_DEPOSIT_WETH) : (FIRST_DEPOSIT_WETH, u);
+        uint256 u = FullMath.mulDiv(w, uint256(answer) * 1e6, 10 ** (uint256(feedDecimals) + 18));
+        (uint256 a0, uint256 a1) = d.usdc < d.weth ? (u, w) : (w, u);
         uint256 shares = MandateHook(d.hook).depositInitial(a0, a1, to);
-        console.log("first deposit WETH / mock USDC (raw units)", FIRST_DEPOSIT_WETH, u);
+        console.log("first deposit WETH / mock USDC (raw units)", w, u);
         console.log("shares minted", shares);
     }
 
