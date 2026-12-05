@@ -103,7 +103,6 @@ export function TopBar({ landing }: { landing?: boolean }) {
               <a key={h} href={h} className="rounded-full px-3 py-1.5 transition-colors hover:bg-raise-2 hover:text-fg">{l}</a>
             ))}
             <Link href="/docs" className="rounded-full px-3 py-1.5 transition-colors hover:bg-raise-2 hover:text-fg">Docs</Link>
-            <a href="/deck/" className="rounded-full px-3 py-1.5 transition-colors hover:bg-raise-2 hover:text-fg">Slide deck</a>
             <a href={REPO} target="_blank" rel="noreferrer" className="rounded-full px-3 py-1.5 transition-colors hover:bg-raise-2 hover:text-fg">GitHub ↗</a>
           </nav>
         ) : (
@@ -142,7 +141,7 @@ export function Footer() {
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-5 py-8 text-xs text-fg-4">
         <div className="flex items-center gap-3">
           <Wordmark className="opacity-70" />
-          <span>UHI11 Hookathon · no audit, testnet only</span>
+          <span>No audit, testnet only</span>
         </div>
         <span className="num">refuse before · price after · exit always</span>
       </div>

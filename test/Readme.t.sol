@@ -27,21 +27,4 @@ contract ReadmeTest is Test {
         _has(r, "src/libraries/PriceGuard.sol", id);
         assertEq(vm.split(r, "## Partner integrations").length, 2, "AC-9.2: exactly one partner section");
     }
-
-    function test_AC121_AC122_thePageSpecificationCoversSixPagesAndSaysWhereTheyLive() public view {
-        string memory r = vm.readFile("./docs/pages.md");
-        string memory id = "AC-12.1";
-        _has(vm.readFile("./README.md"), "docs/pages.md", id);
-        _has(r, "# Pages to build", id);
-        _has(r, "### 1. Pool Overview", id);
-        _has(r, "### 2. Mandate, with the curator console", id);
-        _has(r, "### 3. Decision Receipts", id);
-        _has(r, "### 4. Refused Moves", id);
-        _has(r, "### 5. Exit", id);
-        _has(r, "### 6. Replay", id);
-        id = "AC-12.2";
-        _has(r, "They live in `frontend/src/pages/`", id);
-        _has(r, "Curator pay is disabled on this deployment", id);
-        _has(r, "Do not claim receipts catch churn", id);
-    }
 }

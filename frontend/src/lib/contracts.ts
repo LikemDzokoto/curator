@@ -1,4 +1,4 @@
-/** The Unichain Sepolia (1301) deployment, as recorded in docs/testnet.md. All of ours are verified on Sourcify. */
+/** The Unichain Sepolia (1301) deployment. All of ours are verified on Sourcify. */
 export const HOOK = "0xd4Fd642B45F5b21559755fE5a8cb3e0f0EBD68A0";
 
 export type Contract = { name: string; address: string; note: string; verified: boolean };

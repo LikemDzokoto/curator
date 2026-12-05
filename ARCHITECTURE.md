@@ -62,11 +62,11 @@ Test: `forge test`, plus `npm --prefix agent test` and `npm --prefix frontend te
 
 ---
 
-# Mandate: architecture
+# The limits hook: architecture (built before this event)
 
-A Uniswap v4 hook that turns "trust the curator" into limits the pool enforces, and prices every curator decision afterwards. Built for the UHI11 Hookathon (Active Management & Curated Liquidity), solo. Vocabulary: [GLOSSARY.md](GLOSSARY.md). Decisions: [docs/adr/](docs/adr/).
+A Uniswap v4 hook that turns "trust the curator" into limits the pool enforces, and prices every curator decision afterwards. Vocabulary: [GLOSSARY.md](GLOSSARY.md). Decisions: [docs/adr/](docs/adr/).
 
-## Core flow (what a judge must see work, in 3 minutes)
+## Core flow of the hook
 
 1. Open the deployed frontend (Unichain Sepolia, no wallet needed): pool, hook address, the immutable mandate and the latest receipt, all read from chain.
 2. A depositor deposits into the vault. Depositors sign nothing beyond their own transaction.

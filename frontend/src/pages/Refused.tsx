@@ -82,7 +82,7 @@ export function Refused() {
       </div>
 
       <Panel>
-        <PanelHead title="Recorded on Unichain Sepolia" meta="a record, not events" right={<Pill tone="neutral">docs/testnet.md</Pill>} />
+        <PanelHead title="Recorded on Unichain Sepolia" meta="a record, not events" />
         <div className="grid gap-px bg-line md:grid-cols-3">
           {record.map((r) => (
             <div key={r.name} className="group bg-raise p-5 transition-colors hover:bg-raise-2">

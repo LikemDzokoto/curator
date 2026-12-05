@@ -41,7 +41,6 @@ export function Docs() {
             ))}
           </nav>
           <div className="mt-8 flex flex-col gap-2 text-[13px]">
-            <a href="/deck/" className="text-fg-3 transition-colors hover:text-accent">Slide deck ↗</a>
             <a href={REPO} target="_blank" rel="noreferrer" className="text-fg-3 transition-colors hover:text-accent">GitHub ↗</a>
           </div>
         </aside>
@@ -55,7 +54,6 @@ export function Docs() {
 
           <Sec id="quickstart" title="Quickstart">
             <ol className="list-decimal space-y-2 pl-5 text-[15px] leading-7 text-fg-2 marker:text-fg-4">
-              <li><b className="text-fg">Watch it.</b> The <a className="lnk" href="https://www.youtube.com/watch?v=sfQIWcGMKhQ" target="_blank" rel="noreferrer">4-minute video</a> or the <a className="lnk" href="/deck/">slide deck</a>.</li>
               <li><b className="text-fg">Use it.</b> <a className="lnk" href="/pool">Launch the app</a>: it reads the hook on Unichain Sepolia live. Connect a wallet to deposit, sign or settle.</li>
               <li><b className="text-fg">Check it.</b> No wallet, no keys:</li>
             </ol>
@@ -203,7 +201,7 @@ cast call ${HOOK} "checkPriceGuard()" --rpc-url $RPC   # reverts while the price
           </Sec>
 
           <Sec id="deployments" title="Deployments">
-            <P>Unichain Sepolia, chain 1301. Our contracts are verified on Sourcify. Full history: <a className="lnk" href={`${REPO}/blob/main/docs/testnet.md`} target="_blank" rel="noreferrer">docs/testnet.md</a>.</P>
+            <P>Unichain Sepolia, chain 1301. Our contracts are verified on Sourcify.</P>
             <AddrTable list={coreContracts} />
             <p className="mt-8 font-medium text-fg">Linked libraries</p>
             <AddrTable list={libraries} />
