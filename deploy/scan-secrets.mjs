@@ -3,7 +3,13 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const names = Object.keys(process.env).filter((n) => /(PRIVATE_KEY|API_KEY|AUTHKEY)$/.test(n) && process.env[n]);
+// An RPC URL counts when it has a path or query, where providers put the key. PUBLIC_ values are public.
+const keyed = (v) => { try { const u = new URL(v); return u.pathname.length > 1 || u.search !== ""; } catch { return false; } };
+const names = Object.keys(process.env).filter((n) => {
+  const v = process.env[n];
+  if (!v || n.startsWith("PUBLIC_")) return false;
+  return /(PRIVATE_KEY|API_KEY|AUTHKEY)$/.test(n) || (/RPC_URL$/.test(n) && keyed(v));
+});
 if (!names.length) {
   console.error("no secret variables set: nothing was checked");
   process.exit(2);
@@ -16,7 +22,9 @@ const scan = (text) => {
   for (const [n, v] of needles) counts[n] += hay.split(v).length - 1;
 };
 const walk = (p) => {
-  if (statSync(p).isDirectory()) {
+  const info = statSync(p, { throwIfNoEntry: false });
+  if (!info) return; // a broken link
+  if (info.isDirectory()) {
     // .env holds the keys by design; it is git-ignored and kept out of the image.
     for (const e of readdirSync(p)) if (![".git", "node_modules", ".env"].includes(e)) walk(join(p, e));
   } else scan(readFileSync(p, "latin1"));

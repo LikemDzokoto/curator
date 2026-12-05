@@ -46,6 +46,8 @@ export async function isVerifiedBreak(client: Chain1301["client"], d: Deployment
   if (signedBy.toLowerCase() !== signer.toLowerCase()) return false;
   const result = await readTxResult(client, hash, d.hook);
   if (result.kind !== "mined") throw new Error(result.message);
+  // A replay that could not run (old state, RPC trouble) is not a verdict: throw, so it is checked again.
+  if (result.status === "reverted" && result.refusal?.kind === "failed") throw new Error("could not replay the revert");
   return result.status === "reverted" && result.refusal?.kind === "refused" && MANDATE_BOUNDS.has(result.refusal.name);
 }
 

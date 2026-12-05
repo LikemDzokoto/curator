@@ -4,7 +4,7 @@ name: curator
 x-loop: &loop
   image: curator-agent:${GIT_SHA:-dev}
   build: { context: .., dockerfile: deploy/Dockerfile, target: agent }
-  # Off until the entry files exist.
+  # Started explicitly, once the vaults are deployed and the keys are funded.
   profiles: [loops]
   restart: unless-stopped
   volumes: [decision-log:/data]
