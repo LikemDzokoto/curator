@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "llm:check": "vitest run test/llm.live.test.ts",
     "wallets": "tsx src/wallets.ts",
-    "gonogo": "tsx --env-file-if-exists=../.env src/gonogo.ts"
+    "gonogo": "tsx --env-file-if-exists=../.env src/gonogo.ts",
+    "serve-log": "tsx src/serve-log.ts"
   },
   "dependencies": {
     "viem": "2.58.8"
