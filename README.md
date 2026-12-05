@@ -121,12 +121,12 @@ Each curator vault's mandate, as `mandate()` returns it. Every value is fixed at
 
 ## What is old and what is new
 
-**Pre-existing (UHI11 hookathon), tag `uhi11-submission` at `7990722`:** the limits hook, `MandateHook` (signed intents, price guard, Decision Receipts, passive fallback), its libraries and tests, an earlier Unichain Sepolia deployment (`deployments/1301.json`) and the front-end app apart from `/curator`. `src/` is unchanged since the tag.
+**Pre-existing (UHI11 hookathon), tag `pre-event` at `7990722`:** the limits hook, `MandateHook` (signed intents, price guard, Decision Receipts, passive fallback), its libraries and tests, an earlier Unichain Sepolia deployment (`deployments/1301.json`) and the front-end app apart from `/curator`. `src/` is unchanged since the tag.
 
 These 16 commits were made after this event opened (3 Dec 17:00 UTC) but belong to the UHI11 submission and are counted as pre-existing:
 `c914924` `e9965a0` `2b28acb` `a699f1d` `0fbb2ad` `e221ec1` `5251909` `5ea56fa` `086efe1` `0a20d54` `cdbb0d6` `12ef526` `819d67d` `67bfdc8` `59c80c3` `7990722`
 
-**New for this event** (`git diff uhi11-submission..HEAD`):
+**New for this event** (`git diff pre-event..HEAD`):
 
 | Part | Where |
 |---|---|

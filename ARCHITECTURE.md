@@ -1,6 +1,6 @@
 # Curator: architecture (ETHGlobal Agentic Markets, work after `7990722`)
 
-An AI curator that can only move a Uniswap v4 liquidity position inside limits the hook enforces, with every move scored against doing nothing. The hook and its tests are pre-event work (tag `uhi11-submission`); their architecture follows below, unchanged. `src/` is not edited.
+An AI curator that can only move a Uniswap v4 liquidity position inside limits the hook enforces, with every move scored against doing nothing. The hook and its tests are pre-event work (tag `pre-event`); their architecture follows below, unchanged. `src/` is not edited.
 
 ## Core flow
 1. Open the public page with no wallet: curators listed by ENS name with their records; pick one to see its vault, limits in plain words and latest decision.

@@ -4,7 +4,7 @@ Proves on Unichain Sepolia (1301) that the hook mines a refusal of an out-of-man
 
 ## Before
 
-- Operator checks: Continuity eligibility, the mandate repo is public, tag `uhi11-submission` pushed.
+- Operator checks: Continuity eligibility, the mandate repo is public, tag `pre-event` pushed.
 - `.env` at the repo root (never committed):
   - `RPC_URL`: a Unichain Sepolia RPC.
   - `PRIVATE_KEY`: deployer and depositor. One vault needs about 0.00101 ETH with the defaults; keep 0.002 or more spare.
