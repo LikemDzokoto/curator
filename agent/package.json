@@ -7,6 +7,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "llm:check": "vitest run test/llm.live.test.ts",
+    "wallets": "tsx src/wallets.ts",
     "gonogo": "tsx --env-file-if-exists=../.env src/gonogo.ts"
   },
   "dependencies": {
