@@ -1,0 +1,10 @@
+*
+!agent
+!frontend
+!deployments
+!evidence/results.json
+!deploy
+**/node_modules
+**/dist
+**/.env
+**/.env.*
