@@ -115,3 +115,33 @@ _Avoid_: History, analytics
 **Replay**:
 The off-chain Python run of a published curator rule over real past ETH/USDC swaps, with and without the mandate's bounds. Its policy is synthetic and its swaps are real.
 _Avoid_: Backtest, simulation (unless labelled synthetic)
+
+**Agent**:
+The off-chain loop that asks the model for a decision and signs intents with the curator key.
+_Avoid_: Bot, keeper
+
+**Decision**:
+One cycle of the agent: MOVE or HOLD with a reason.
+
+**Refusal**:
+A signed intent that was mined as reverted by the hook.
+_Avoid_: Block, rejection (for a pre-check that sent nothing)
+
+**Simple rule**:
+Same width, re-centred when price leaves the range. Computed off chain, never executed.
+
+**Doing nothing**:
+Leaving the liquidity where it was; the receipt's counterfactual.
+_Avoid_: Holding the tokens
+
+**Stress test**:
+A run where we ask the agent for an out-of-mandate move, always labelled.
+
+**CuratorAccount**:
+The contract set as a vault curator; accepts its signer until revoked.
+
+**Keeper (ENS)**:
+Our trusted script that writes scores to names and revokes curators. Not the hook glossary "Executor".
+
+**Revoked**:
+Permanently refused by the CuratorAccount after 3 verified mandate-bound reverts.

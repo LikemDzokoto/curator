@@ -30,3 +30,7 @@ frontend/dist/
 
 __pycache__/
 *.pyc
+
+# factory: never committed
+.factory/
+.claude/skills/

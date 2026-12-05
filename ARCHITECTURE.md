@@ -1,3 +1,67 @@
+# Curator: architecture (ETHGlobal Agentic Markets, work after `7990722`)
+
+An AI curator that can only move a Uniswap v4 liquidity position inside limits the hook enforces, with every move scored against doing nothing. The hook and its tests are pre-event work (tag `uhi11-submission`); their architecture follows below, unchanged. `src/` is not edited.
+
+## Core flow
+1. Open the public page with no wallet: curators listed by ENS name with their records; pick one to see its vault, limits in plain words and latest decision.
+2. A refusal: an agent-signed out-of-mandate intent, sent and reverted on chain.
+3. An accepted move: DeepSeek proposes MOVE or HOLD, the agent checks bounds, signs EIP-712, submits.
+4. The settled receipt: beat or lost against leaving the liquidity unmoved.
+5. Agent vs simple rule vs doing nothing, losses included; the keeper writes each score to the curator name.
+6. A curator with 3 verified mandate-bound reverts is revoked: its curator contract stops accepting signatures and the keeper clears the name links.
+
+## Stack
+- `agent/`: TypeScript and viem; reuses `frontend/src/data` signing and bounds code (ADR 0012).
+- LLM: DeepSeek `deepseek-flash`, JSON output, model set by env (ADR 0013).
+- State: an append-only decision log file; no database (ADR 0014).
+- Web: the existing Vite app plus a Curator page.
+- Hosting: Docker Compose (web page and loops).
+- Chain: Unichain Sepolia, one fresh vault per curator (two: DeepSeek agent, simple rule), real Chainlink ETH/USD.
+- Curator identity: `CuratorAccount` (ERC-1271, revoke switch) per vault on Unichain Sepolia (ADR 0017).
+- ENS: ENSv2 Sepolia names, ERC-8004 link, a small registry on Ethereum Sepolia and a keeper (ADR 0018).
+
+## System
+```mermaid
+flowchart LR
+  A[agent loop] -->|prompt| L[DeepSeek]
+  A -->|reads, executeRebalance, settle| H[MandateHook]
+  S[swap script] -->|synthetic swaps| P[v4 pool]
+  P --- H
+  A -->|writes| J[(decision log)]
+  W[web server] -->|serves| J
+  K[keeper] -->|reads receipts, reverts| H
+  K -->|score, clear links| E[ENS name and registry, Ethereum Sepolia]
+  K -->|revoke| C[CuratorAccount]
+  H -->|ERC-1271 check| C
+  B[browser] -->|names, records| E
+  B[browser] --> W
+  B -->|eth_call, getLogs, receipts| H
+```
+
+## Data
+Decision log entry: time, kind (move, hold, refusal, error), reason, rule's choice, model id, intent, transaction hash, stress flag. Receipts and amounts come from chain; the rule's result is computed from swap events (ADR 0016).
+
+## Must be real
+Live DeepSeek calls; transactions on Unichain Sepolia including one mined revert; receipts from chain; deployed page with the real log; error and empty states.
+Recorded exceptions: mock USDC; swaps are driven by our script (labelled synthetic); stress-test refusals are labelled; the keeper is trusted to carry results between the two chains, ENS enforces nothing, and reverts are counted off chain; vaults are pre-made, an LP does not create one; design deferred (plain screens, `frontend/SCREENS.md`).
+
+## Keys
+Deployer/depositor, each curator signer (gas only), keeper and swapper are separate keys, in `.env` on the machine that uses them. Never in the repo, image, log or page.
+
+## Milestones
+1. Revert and execute proven, then ENS name registration and narrow write rights proven.
+2. Curator contracts, two vaults, both loops, swaps, settlement, running on the server.
+3. Registry, keeper scores and revocation, leaderboard and Curator page, **deployed** publicly.
+4. README, FEEDBACK.md, AI-use statement, video script.
+
+Specialist review: none (`src/` unchanged; new contracts are small, testnet only, normal review).
+If ENS registration or write rights still fail at 09:00 Sunday, ask the operator; never drop or fake it.
+
+## Commands
+Test: `forge test`, plus `npm --prefix agent test` and `npm --prefix frontend test`.
+
+---
+
 # Mandate: architecture
 
 A Uniswap v4 hook that turns "trust the curator" into limits the pool enforces, and prices every curator decision afterwards. Built for the UHI11 Hookathon (Active Management & Curated Liquidity), solo. Vocabulary: [GLOSSARY.md](GLOSSARY.md). Decisions: [docs/adr/](docs/adr/).
