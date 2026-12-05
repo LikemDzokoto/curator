@@ -40,12 +40,13 @@ export function parseDeployment(chainId: number, json: unknown): DeploymentResul
   return { kind: "ok", deployment: o as unknown as Deployment };
 }
 
-/** Fetches deployments/<chainId>.json. A 404 is the "missing" state: the local deploy has not run. */
-export async function loadDeployment(chainId: number, fetcher: typeof fetch = fetch): Promise<DeploymentResult> {
+/** Fetches deployments/<chainId>.json, or <chainId>-<vault>.json for a curator vault. A 404 is the "missing" state: the local deploy has not run. */
+export async function loadDeployment(chainId: number, fetcher: typeof fetch = fetch, vault?: string): Promise<DeploymentResult> {
   if (!SUPPORTED_CHAIN_IDS.includes(chainId)) return unsupported(chainId);
-  const res = await fetcher(`/deployments/${chainId}.json`, { cache: "no-store" });
+  const name = vault ? `${chainId}-${vault}` : `${chainId}`;
+  const res = await fetcher(`/deployments/${name}.json`, { cache: "no-store" });
   if (res.status === 404) return { kind: "missing", chainId };
-  if (!res.ok) throw new Error(`deployments/${chainId}.json: HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`deployments/${name}.json: HTTP ${res.status}`);
   let json: unknown;
   try {
     json = await res.json();

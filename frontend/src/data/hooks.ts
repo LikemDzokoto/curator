@@ -22,6 +22,8 @@ import { fallbackCall, fallbackStatus, guardStatus, pokeCall, prepareDeposit, pr
 
 export type Options = {
   chainId: number;
+  /** A curator vault ("agent" or "rule"); unset reads the chain's main deployment file. */
+  vault?: string;
   /** Test seam for the deployment and replay files. */
   fetcher?: typeof fetch;
   /** Re-read interval in ms; false to read once. Default 12000. */
@@ -36,8 +38,8 @@ export type DataState<T> =
   | { status: "error"; message: string; retry: () => void }
   | { status: "ready"; data: T; retry: () => void };
 
-export function useDeployment({ chainId, fetcher }: Options) {
-  return useQuery({ queryKey: ["mandate", "deployment", chainId], queryFn: () => loadDeployment(chainId, fetcher ?? fetch), retry: false });
+export function useDeployment({ chainId, fetcher, vault }: Options) {
+  return useQuery({ queryKey: ["mandate", "deployment", chainId, vault], queryFn: () => loadDeployment(chainId, fetcher ?? fetch, vault), retry: false });
 }
 
 function useChainRead<T>(name: string, opts: Options, read: (client: PublicClient, d: Deployment) => Promise<T>, extra: unknown = null): DataState<T> {

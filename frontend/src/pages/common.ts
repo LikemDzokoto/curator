@@ -3,6 +3,12 @@ import { chainId } from "@/lib/env";
 
 export const opts = { chainId };
 
+/** Deposit and withdraw act on a curator's vault on testnet: the AI's, or the rule's with ?vault=rule. */
+export const vaultOpts = {
+  chainId,
+  vault: chainId === 1301 ? (new URLSearchParams(window.location.search).get("vault") === "rule" ? "rule" : "agent") : undefined,
+};
+
 /** Raw token units as a grouped decimal with at most `dp` places. */
 export function units(raw: bigint, decimals: number, dp = 4): string {
   const n = Number(formatUnits(raw, decimals));

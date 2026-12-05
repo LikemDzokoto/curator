@@ -209,7 +209,7 @@ export function NotReady({ state, rows = 3, what = "chain" }: { state: { status:
         ? `No deployment file for chain ${state.deployment.chainId}`
         : `The deployment file for chain ${state.deployment?.chainId} is invalid`
       : "Can't read the chain right now";
-  const body = state.status === "unavailable" ? state.deployment?.reason ?? "Run the deploy first (DEPLOY.md)." : state.message;
+  const body = state.status === "unavailable" ? state.deployment?.reason ?? "Not deployed yet." : state.message;
   return (
     <div role="alert" className="flex flex-wrap items-start justify-between gap-4 p-5">
       <div className="min-w-0">

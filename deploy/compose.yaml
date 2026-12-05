@@ -72,6 +72,5 @@ services:
       ENS_LABEL: ${ENS_LABEL:-curators}
       HEALTH_REQUIRES: RPC_URL,ENS_RPC_URL,KEEPER_PRIVATE_KEY,ALPHA_ID,RULE_ID
 
-
 volumes:
   decision-log:

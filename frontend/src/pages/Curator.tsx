@@ -73,7 +73,9 @@ export function Curator() {
             <h3>
               {row.curator.label}: {row.curator.name}
             </h3>
-            <p>Vault {row.d.hook}</p>
+            <p>
+              Vault {row.d.hook} · <a href={`/pool?vault=${row.curator.key}`}>Deposit</a> · <a href={`/exit?vault=${row.curator.key}`}>Withdraw</a>
+            </p>
             <p>
               {row.data.standing.decisions ? money(row, row.data.standing.total) : "no score yet"} over {row.data.standing.decisions} decisions; {row.data.standing.open} pending;{" "}
               {row.data.standing.excluded} excluded (fee comparison not trusted)

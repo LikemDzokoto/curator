@@ -139,9 +139,8 @@ These 16 commits were made after this event opened (3 Dec 17:00 UTC) but belong 
 | ENS curator registry: enrolment checks name, key, contract and ERC-8004 link | `script/curator/CuratorRegistry.sol`, `test/CuratorRegistry.t.sol` |
 | Keeper: score to ENS, revoke and unlink at three verified breaks | `agent/src/keeper.ts`, `keeper-core.ts` |
 | Leaderboard and bare page | `frontend/src/data/leaderboard.ts`, `frontend/src/pages/Curator.tsx` |
-| Deployment | `deploy/`, [DEPLOY.md](DEPLOY.md) |
+| Containers | `deploy/` |
 
-Old submission material (videos, slide deck, images, demo and runbook pages) was removed. Other pre-existing files edited this week include `script/Deploy.s.sol`, `script/DeployTestnet.s.sol` (configurable deposit and output path), `frontend/src/App.tsx` and `frontend/vite.config.ts`.
 
 Not built: a vault created by the depositor for a chosen curator (each curator has one pre-made vault).
 

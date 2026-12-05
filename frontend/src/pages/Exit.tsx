@@ -5,7 +5,7 @@ import { AppPage } from "@/components/m/shell";
 import { Btn, NotReady, Panel, PanelHead, Pill } from "@/components/m/kit";
 import { track } from "@/components/m/toast";
 import { TradeCard } from "./trade/TradeCard";
-import { opts, utc } from "./common";
+import { vaultOpts as opts, utc } from "./common";
 
 export function Exit() {
   const v = useVault(opts);

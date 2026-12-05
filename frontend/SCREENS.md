@@ -55,4 +55,6 @@ Withdraw at any time, including while a receipt is open. Same wallet states as P
 
 `src/pages/Curator.tsx` at `/curator` is a bare, unstyled skeleton. Data: `src/data/leaderboard.ts` (standings, the behind sentence), `readReceipts`, `/deployments/1301-agent.json` and `1301-rule.json`, and the decision logs at `/log/agent.jsonl` and `/log/rule.jsonl`.
 
+`/pool` and `/exit` act on the AI vault on testnet, or the rule vault with `?vault=rule`.
+
 Still to build: plain-words limits from `mandate()`, the refusal block above the fold, ENS records and match checks, revoked status (`revoked()` on the curator account), price guard and stale states.

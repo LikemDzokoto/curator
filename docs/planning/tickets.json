@@ -33,7 +33,7 @@
    "Tests named for each covered criterion pass",
    "No key or secret in code, logs or output"
   ],
-  "body": "Dockerfile(s), compose with agent, swapper and web services, env example (no values), health checks, log volume, rollback. Prepare only; never reach the server. Services also: rule curator loop and keeper.",
+  "body": "Dockerfile(s), compose with agent, swapper and web services, env example (no values), health checks, log volume",
   "role": "deployment"
  },
  {

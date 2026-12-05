@@ -11,7 +11,7 @@ import { AppPage } from "@/components/m/shell";
 import { Addr, BtnLink, NotReady, Panel, Pill, Roll } from "@/components/m/kit";
 import { PairIcon, TokenIcon } from "@/components/m/tokens";
 import { TradeCard } from "./trade/TradeCard";
-import { ago, opts, price, slotName, tickPrice, units } from "./common";
+import { ago, vaultOpts as opts, price, slotName, tickPrice, units } from "./common";
 
 export type Vault = VaultState & { guard: ReturnType<typeof guardStatus>; fallback: ReturnType<typeof fallbackStatus> };
 
