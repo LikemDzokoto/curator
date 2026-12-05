@@ -6,7 +6,9 @@ import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {MandateHook} from "../src/MandateHook.sol";
 import {AggregatorV3Interface} from "../src/interfaces/AggregatorV3Interface.sol";
+import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {Deploy} from "./Deploy.s.sol";
+import {DemoRouter} from "./DemoRouter.sol";
 import {CuratorAccount} from "./curator/CuratorAccount.sol";
 import {MandateMockToken} from "./mocks/MandateMockToken.sol";
 import {IWETH9} from "./DeployTestnet.s.sol";
@@ -14,7 +16,7 @@ import {IWETH9} from "./DeployTestnet.s.sol";
 /// @title DeployCuratorVaults
 /// @notice Unichain Sepolia: one vault and pool per curator (the agent and the simple rule), each with its own
 /// CuratorAccount, over the same mock USDC and canonical WETH. PRIVATE_KEY deploys, makes both first deposits and is
-/// the operator who can revoke; it is not a curator signer. Writes deployments/1301-agent.json and 1301-rule.json.
+/// the operator who can revoke; it is not a curator signer. Writes deployments/1301-agent.json 1301-rule.json and 1301-router.json.
 contract DeployCuratorVaults is Deploy {
     address internal constant POOL_MANAGER = 0x00B036B58a818B1BC34d502D3fE730Db729e62AC;
     address internal constant WETH = 0x4200000000000000000000000000000000000006;
@@ -42,12 +44,15 @@ contract DeployCuratorVaults is Deploy {
         usdc.mint(deployer, 1_000_000e6);
         Deployment memory agent = _curatorVault(address(usdc), agentSigner, keeper, deployer, w);
         Deployment memory rule = _curatorVault(address(usdc), ruleSigner, keeper, deployer, w);
+        // The router the synthetic swap driver trades through.
+        address router = address(new DemoRouter(IPoolManager(POOL_MANAGER)));
         vm.stopBroadcast();
 
         _path = "./deployments/1301-agent.json";
         _write(agent, startBlock);
         _path = "./deployments/1301-rule.json";
         _write(rule, startBlock);
+        vm.writeJson(vm.serializeAddress("router", "router", router), "./deployments/1301-router.json");
     }
 
     function _curatorVault(address usdc, address signer, address keeper, address deployer, uint256 w)
