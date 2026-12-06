@@ -28,7 +28,7 @@ export function Docs() {
       <div className="mx-auto grid max-w-[1200px] gap-10 px-6 pb-24 pt-12 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav className="hidden lg:block" aria-label="On this page">
           <div className="sticky top-24 space-y-0.5">
-            <div className="mb-3 text-[11px] uppercase tracking-[0.14em] text-fg-3">Docs</div>
+            <div className="mb-3 text-[12px] text-fg-3">Docs</div>
             {toc.map(([id, l]) => (
               <a key={id} href={`#${id}`} className={cn("block rounded-[8px] px-3 py-1.5 text-[13px] transition-colors", active === id ? "bg-accent-tint text-accent" : "text-fg-3 hover:text-fg")}>
                 {l}
@@ -39,8 +39,8 @@ export function Docs() {
         </nav>
         <article className="page-in min-w-0 max-w-[72ch] space-y-16 text-[15px] leading-7 text-fg-2">
           <header>
-            <div className="text-[12px] uppercase tracking-[0.16em] text-accent">Documentation</div>
-            <h1 className="display mt-3 text-[clamp(40px,5vw,64px)] text-fg">An AI curator, on a leash, scored in public.</h1>
+            <div className="text-[13px] text-fg-3">Documentation</div>
+            <h1 className="display mt-3 text-[32px] text-fg">An AI curator, on a leash, scored in public.</h1>
             <p className="mt-5 text-[17px] leading-7">
               Curator lets an AI agent move a Uniswap v4 liquidity position, but only inside limits the pool itself enforces, and scores every move against doing nothing. The claim is accountability, not skill: the AI may lose, and the site says so when it does.
             </p>
@@ -161,7 +161,7 @@ export function Docs() {
 function S({ id, t, children }: { id: string; t: string; children: ReactNode }) {
   return (
     <section id={id} className="scroll-mt-28 space-y-4">
-      <h2 className="display text-[34px] text-fg">{t}</h2>
+      <h2 className="display text-[22px] text-fg">{t}</h2>
       {children}
     </section>
   );
@@ -172,7 +172,7 @@ function Table({ head, rows }: { head: string[]; rows: string[][] }) {
     <div className="panel overflow-x-auto">
       <table className="w-full text-left text-[14px]">
         <thead>
-          <tr className="border-b border-line text-[11px] uppercase tracking-[0.12em] text-fg-3">{head.map((h) => <th key={h} className="px-4 py-2.5 font-normal">{h}</th>)}</tr>
+          <tr className="border-b border-line text-[12px] text-fg-3">{head.map((h) => <th key={h} className="px-4 py-2.5 font-normal">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-line">
           {rows.map((r) => <tr key={r[0]}>{r.map((c, i) => <td key={i} className={cn("px-4 py-3 align-top", i === 0 ? "text-fg" : "text-fg-2")}>{c}</td>)}</tr>)}

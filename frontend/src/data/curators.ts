@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createPublicClient, formatUnits, http } from "viem";
 import { readStanding } from "./leaderboard";
 import { readToken } from "./state";
+import { mandateLensAbi } from "@/abi/MandateLens";
 import { parseDeployment, type Deployment } from "@/lib/deployment";
 import { chain, chainId, ENS_LABEL, LOG_URL, rpc } from "@/lib/env";
 
@@ -25,6 +26,8 @@ export type CuratorRow = {
   d: Deployment;
   data: Awaited<ReturnType<typeof readStanding>>;
   unit: { symbol: string; decimals: number };
+  /** The vault's value in token1 units (MandateLens.nav), or null when it cannot be read. */
+  nav: bigint | null;
   log: LogLine[];
 };
 
@@ -36,9 +39,10 @@ export async function loadCurator(curator: CuratorInfo): Promise<CuratorRow> {
   const parsed = parseDeployment(chainId, await res.json());
   if (parsed.kind !== "ok") throw new Error("The deployment file is not valid");
   const d = parsed.deployment;
-  const [data, unit, text] = await Promise.all([
+  const [data, unit, nav, text] = await Promise.all([
     readStanding(client, d),
     readToken(client, d.currency1),
+    (client.readContract({ address: d.lens, abi: mandateLensAbi, functionName: "nav" } as never) as Promise<bigint>).catch(() => null),
     fetch(`${LOG_URL}/log/${curator.key}.jsonl`, { cache: "no-store" }).then((r) => (r.ok ? r.text() : "")).catch(() => ""),
   ]);
   const log = text.split("\n").flatMap((line) => {
@@ -49,7 +53,7 @@ export async function loadCurator(curator: CuratorInfo): Promise<CuratorRow> {
       return [];
     }
   });
-  return { curator, d, data, unit, log: log.reverse().slice(0, 200) };
+  return { curator, d, data, unit, nav, log: log.reverse().slice(0, 200) };
 }
 
 export function useCuratorRow(key: CuratorKey) {
@@ -60,8 +64,16 @@ export function useCuratorRow(key: CuratorKey) {
 /** Signed token amount, e.g. "+1.05 USDC". */
 export function money(row: CuratorRow, v: bigint, dp = 2) {
   const n = Number(formatUnits(v, row.unit.decimals));
-  const s = Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  // Testnet vaults are small: an amount that would round to 0.00 keeps its first significant digits instead.
+  const small = n !== 0 && Math.abs(n) < 0.005;
+  const s = Math.abs(n).toLocaleString("en-US", small ? { maximumSignificantDigits: 2, maximumFractionDigits: 6 } : { minimumFractionDigits: dp, maximumFractionDigits: dp });
   return `${n > 0 ? "+" : n < 0 ? "−" : ""}${s} ${row.unit.symbol}`;
+}
+
+/** Unsigned token amount, e.g. "6.94 mUSDC". */
+export function amount(row: CuratorRow, v: bigint, dp = 2) {
+  const n = Number(formatUnits(v, row.unit.decimals));
+  return `${n.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp })} ${row.unit.symbol}`;
 }
 
 export const toNumber = (row: CuratorRow, v: bigint) => Number(formatUnits(v, row.unit.decimals));

@@ -1,50 +1,76 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter-tight";
 @import "@fontsource-variable/jetbrains-mono";
-@import "@fontsource-variable/archivo/wdth.css";
 
 :root {
-  /* Curator: warm black and cream, with greens used as light (glow, field, actions, results).
-     See DESIGN.md. */
-  --bg: #0a0a09;
-  --raise: #0b1d19;
-  --raise-2: #123029;
-  --well: #07120f;
-  --line: rgb(151 252 227 / 0.11);
-  --line-2: rgb(151 252 227 / 0.2);
-  --fg: #f5f3ee;
-  --fg-2: #cfcdc7;
-  --fg-3: #8f8e8a;
-  --fg-4: #5c5b57;
+  /* Curator, dark (default): flat charcoal surfaces, hairline borders, mint as the one accent. See DESIGN.md. */
+  --bg: #0a0b0b;
+  --raise: #111514;
+  --raise-2: #171c1b;
+  --well: #0d100f;
+  --line: #1f2625;
+  --line-2: #2b3432;
+  --fg: #f2f5f4;
+  --fg-2: #c5cbc9;
+  --fg-3: #8b9492;
+  --fg-4: #5b6361;
   --accent: #97fce3;
   --accent-hi: #b9fdec;
-  --accent-tint: rgb(151 252 227 / 0.1);
+  --accent-tint: rgb(151 252 227 / 0.08);
+  --ink: #0a0b0b;
   --good: #50d2c1;
-  --good-tint: rgb(80 210 193 / 0.12);
+  --good-tint: rgb(80 210 193 / 0.1);
   --bad: #ed7088;
-  --bad-tint: rgb(237 112 136 / 0.12);
+  --bad-tint: rgb(237 112 136 / 0.1);
   --warn: #f5c26b;
-  --warn-tint: rgb(245 194 107 / 0.12);
-  --sage: #447259;
-  --sage-hi: #77b694;
+  --warn-tint: rgb(245 194 107 / 0.1);
+  --sage: #2b3432;
+  --sage-hi: #8b9492;
   --deep: #0f3933;
-  --pink: #ed7088;
-  --blue: #50d2c1;
-  --paper-c: #f5f3ee;
-  /* A green gradient, turned into a horizon that rises from below the black. --earned (0..1) sets its strength. */
-  --earned: 0.5;
-  --hero: radial-gradient(120% 90% at 50% 115%, rgb(119 182 148 / calc(0.55 * var(--earned))) 0%, rgb(68 114 89 / calc(0.5 * var(--earned))) 28%, rgb(15 57 51 / calc(0.6 * var(--earned))) 52%, transparent 78%), #0a0a09;
-  --glass: rgb(15 57 51 / 0.42);
-  --glass-line: rgb(151 252 227 / 0.16);
-  --r-panel: 12px;
-  --r-float: 22px;
+  --pink: var(--bad);
+  --blue: var(--good);
+  --paper-c: var(--fg);
+  --glass: var(--raise);
+  --glass-line: var(--line);
+  --panel-shadow: none;
+  --r-panel: 14px;
+  --r-float: 14px;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  color-scheme: dark;
+}
+
+/* Off-white theme: a warm paper page, deep green ink and actions. Chosen with the toggle in the top bar. */
+:root[data-theme="light"] {
+  --bg: #f3f0e8;
+  --raise: #fbfaf6;
+  --raise-2: #ebe7dc;
+  --well: #f0ede4;
+  --line: #e2ddd0;
+  --line-2: #cdc7b8;
+  --fg: #0b201c;
+  --fg-2: #2f423d;
+  --fg-3: #66736e;
+  --fg-4: #98a19c;
+  --accent: #0f3933;
+  --accent-hi: #17524a;
+  --accent-tint: rgb(15 57 51 / 0.07);
+  --ink: #f3f0e8;
+  --good: #0c8f7c;
+  --good-tint: rgb(12 143 124 / 0.1);
+  --bad: #cf3f5e;
+  --bad-tint: rgb(207 63 94 / 0.09);
+  --warn: #b0741a;
+  --warn-tint: rgb(176 116 26 / 0.1);
+  --sage: #cdc7b8;
+  --sage-hi: #66736e;
+  --panel-shadow: 0 1px 2px rgb(11 32 28 / 0.04);
+  color-scheme: light;
 }
 
 @theme inline {
   --font-sans: "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
-  --font-display: "Archivo Variable", "Inter Tight Variable", ui-sans-serif, sans-serif;
+  --font-display: "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;
 
   --color-bg: var(--bg);
   --color-raise: var(--raise);
@@ -66,9 +92,9 @@
   --color-warn: var(--warn);
   --color-warn-tint: var(--warn-tint);
   --color-paper: var(--paper-c);
-  --color-cream: #f5f3ee;
-  --color-sand: #cfcdc7;
-  --color-ink: #0a0a09;
+  --color-cream: var(--fg);
+  --color-sand: var(--fg-2);
+  --color-ink: var(--ink);
   --color-pink: var(--pink);
   --color-blue: var(--blue);
   --color-deep: var(--deep);
@@ -91,12 +117,7 @@
   }
   body {
     margin: 0;
-    /* Black page with faint green light behind the glass, so the panels have something to frost. */
-    background:
-      radial-gradient(60% 40% at 85% 30%, rgb(15 57 51 / 0.35), transparent 70%),
-      radial-gradient(50% 40% at 10% 80%, rgb(15 57 51 / 0.25), transparent 70%),
-      var(--bg);
-    background-attachment: fixed;
+    background: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
     font-size: 14px;
@@ -105,7 +126,7 @@
   }
   ::selection {
     background: var(--accent);
-    color: #0a0a09;
+    color: var(--ink);
   }
   :focus-visible {
     outline: 2px solid var(--accent);
@@ -120,42 +141,53 @@
     font-feature-settings: "tnum" 1;
     letter-spacing: -0.01em;
   }
+  /* Headings: the body typeface, semibold. No display face. */
   .display {
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-stretch: 88%;
-    letter-spacing: -0.035em;
-    line-height: 0.95;
+    font-family: var(--font-sans);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
   }
   .display em, em.display {
     font-style: normal;
   }
   .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 12px;
     line-height: 16px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    color: var(--fg-3);
   }
-  .glass {
-    background: var(--glass);
-    -webkit-backdrop-filter: blur(20px) saturate(1.4);
-    backdrop-filter: blur(20px) saturate(1.4);
-    border: 1px solid var(--glass-line);
-    box-shadow: inset 0 1px 0 rgb(245 243 238 / 0.06), 0 12px 40px rgb(0 0 0 / 0.55);
-  }
-  /* Deep-green glass with a mint hairline, floating on the black page. */
-  .panel {
-    background: linear-gradient(180deg, rgb(15 57 51 / 0.55), rgb(9 24 21 / 0.72));
-    -webkit-backdrop-filter: blur(22px) saturate(1.3);
-    backdrop-filter: blur(22px) saturate(1.3);
-    border: 1px solid rgb(151 252 227 / 0.14);
+  /* Surfaces are solid with a 1px hairline. .glass is kept as a name for floating layers; it is the same surface. */
+  .glass, .panel {
+    background: var(--raise);
+    border: 1px solid var(--line);
     border-radius: var(--r-panel);
-    box-shadow: inset 0 1px 0 rgb(151 252 227 / 0.08), 0 20px 60px -30px rgb(0 0 0 / 0.8);
   }
-  .panel-hover { transition: border-color 200ms var(--ease), box-shadow 200ms var(--ease), transform 200ms var(--ease); }
-  .panel-hover:hover { border-color: rgb(151 252 227 / 0.3); box-shadow: inset 0 1px 0 rgb(151 252 227 / 0.12), 0 0 32px -10px rgb(151 252 227 / 0.3); }
-  .text-glow { text-shadow: 0 0 24px rgb(151 252 227 / 0.35); }
+  .panel-hover { transition: border-color 150ms var(--ease), background-color 150ms var(--ease); }
+  .panel-hover:hover { border-color: var(--line-2); }
+  .glass, .panel { box-shadow: var(--panel-shadow); }
+  /* The dark green block: the hero and other feature surfaces. Tokens are re-pointed inside it, so components work unchanged. */
+  .block-deep {
+    --raise: rgb(255 255 255 / 0.06);
+    --raise-2: rgb(255 255 255 / 0.1);
+    --well: rgb(0 0 0 / 0.18);
+    --line: rgb(151 252 227 / 0.14);
+    --line-2: rgb(151 252 227 / 0.26);
+    --fg: #f3f0e8;
+    --fg-2: #cfd9d3;
+    --fg-3: #93a9a1;
+    --fg-4: #6a827a;
+    --accent: #97fce3;
+    --accent-hi: #b9fdec;
+    --accent-tint: rgb(151 252 227 / 0.1);
+    --good: #50d2c1;
+    --bad: #ff8fa5;
+    --warn: #f5c26b;
+    --ink: #0b201c;
+    background: #0f3933;
+    color: var(--fg);
+    border-radius: 20px;
+  }
+  .block-deep .panel { box-shadow: none; }
   .grain {
     background-image: radial-gradient(rgb(245 243 238 / 0.05) 1px, transparent 1px);
     background-size: 22px 22px;
@@ -205,23 +237,21 @@
 @keyframes breathe {
   50% { opacity: 0.35; }
 }
-@keyframes stamp {
-  0% { opacity: 0; transform: scale(1.4) rotate(-8deg); }
-  40% { opacity: 1; transform: scale(0.96) rotate(-8deg); }
-  52% { transform: translateX(-3px) scale(1) rotate(-8deg); }
-  64% { transform: translateX(3px) rotate(-8deg); }
-  76% { transform: translateX(-2px) rotate(-8deg); }
-  88% { transform: translateX(1px) rotate(-8deg); }
-  100% { opacity: 1; transform: rotate(-8deg); }
-}
 @keyframes page-in {
   from { opacity: 0; transform: translateY(10px); }
 }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes fill { from { transform: scaleX(0); } }
+@keyframes fresh { from { background-color: var(--accent-tint); } to { background-color: transparent; } }
+/* A bar grows out of the zero line; a pipeline step fills left to right, in order; a new decision is tinted briefly. */
+.grow-up { transform-origin: bottom; animation: grow 520ms var(--ease) both; }
+.grow-down { transform-origin: top; animation: grow 520ms var(--ease) both; }
+.fill-in { transform-origin: left; animation: fill 360ms var(--ease) both; }
+.fresh { animation: fresh 2.4s ease-out both; }
 .tick-in { animation: tick-in 380ms var(--ease) both; }
 .tick-out { animation: tick-out 200ms ease-in both; }
 .ping { transform-box: fill-box; transform-origin: center; animation: ping 1.8s var(--ease) infinite; }
 .breathe { animation: breathe 2.4s ease-in-out infinite; }
-.stamp { animation: stamp 900ms var(--ease) both; }
 .page-in { animation: page-in 320ms var(--ease) both; }
 .press { transition: transform 120ms var(--ease), background-color 200ms var(--ease), box-shadow 200ms var(--ease); }
 .press:active { transform: scale(0.98); }

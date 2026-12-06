@@ -56,7 +56,7 @@ export function Proof() {
 
       <div className="panel divide-y divide-line">
         <div className="px-5 py-4">
-          <h2 className="display text-[24px] text-fg">Contracts and names</h2>
+          <h2 className="display text-[18px] text-fg">Contracts and names</h2>
         </div>
         {CURATORS.map((c) => {
           const r = agents.find((a) => a.c.key === c.key)?.row;
@@ -73,7 +73,7 @@ export function Proof() {
 
       <Link href="/proof/replay" className="panel panel-hover flex items-center justify-between p-6">
         <div>
-          <h2 className="display text-[24px] text-fg">Replay a real week</h2>
+          <h2 className="display text-[18px] text-fg">Replay a real week</h2>
           <p className="mt-1 text-[14px] text-fg-2">The same strategies run over a week of real pool data, with every refusal and receipt.</p>
         </div>
         <span className="text-accent">Open →</span>

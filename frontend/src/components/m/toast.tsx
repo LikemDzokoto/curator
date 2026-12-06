@@ -43,7 +43,7 @@ export function Toasts() {
   return (
     <div className="pointer-events-none fixed bottom-5 right-5 z-[60] flex w-[340px] max-w-[calc(100vw-40px)] flex-col gap-2" aria-live="polite">
       {list.map((t) => (
-        <div key={t.id} className="rise pointer-events-auto flex gap-3 rounded-2xl border border-line-2 bg-raise p-4 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.7)]">
+        <div key={t.id} className="rise pointer-events-auto flex gap-3 rounded-[10px] border border-line-2 bg-raise p-4 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.7)]">
           <span className={cn("mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full", t.state === "pending" ? "bg-accent-tint text-accent" : t.state === "success" ? "bg-good-tint text-good" : "bg-bad-tint text-bad")}>
             {t.state === "pending" ? <Loader2 className="size-4 animate-spin" /> : t.state === "success" ? <Check className="pop size-4" /> : <X className="pop size-4" />}
           </span>

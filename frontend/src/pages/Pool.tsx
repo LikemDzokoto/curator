@@ -155,13 +155,13 @@ function Positions({ s }: { s: Vault }) {
       <div className="grid gap-3 md:grid-cols-2">
         {s.slots.map((sl, i) => {
           if (sl.liquidity === 0n)
-            return <div key={i} className="flex items-center justify-center rounded-2xl border border-dashed border-line px-5 py-6 text-[13px] text-fg-4">{slotName(i)} · empty</div>;
+            return <div key={i} className="flex items-center justify-center rounded-[10px] border border-dashed border-line px-5 py-6 text-[13px] text-fg-4">{slotName(i)} · empty</div>;
           const full = i === 0;
           const lower = full ? MIN_TICK : sl.tickLower, upper = full ? MAX_TICK : sl.tickUpper;
           const [a0, a1] = amountsForLiquidity(s.sqrtPriceX96, lower, upper, sl.liquidity);
           const inRange = s.poolTick >= lower && s.poolTick < upper;
           return (
-            <div key={i} className="rounded-2xl border border-line bg-raise p-5 transition-colors hover:border-line-2 hover:bg-raise-2">
+            <div key={i} className="rounded-[10px] border border-line bg-raise p-5 transition-colors hover:border-line-2 hover:bg-raise-2">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2.5">
                   <PairIcon a={s.token0.symbol} b={s.token1.symbol} size={22} />

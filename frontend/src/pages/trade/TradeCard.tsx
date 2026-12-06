@@ -28,7 +28,7 @@ export function TradeCard({ initial = "deposit" }: { initial?: Tab }) {
   const v = useVault(opts);
   const s = v.status === "ready" ? (v.data as Vault) : null;
   return (
-    <div className="rounded-3xl border border-line bg-raise p-2">
+    <div className="rounded-[12px] border border-line bg-raise p-2">
       <div className="flex items-center justify-between px-2 pb-2 pt-1">
         <div className="flex gap-1">
           {(["deposit", "withdraw"] as const).map((t) => (
@@ -47,9 +47,9 @@ export function TradeCard({ initial = "deposit" }: { initial?: Tab }) {
       </div>
       {!s ? (
         <div className="space-y-1 p-1">
-          <div className="skeleton h-[118px] rounded-2xl" />
-          <div className="skeleton h-[118px] rounded-2xl" />
-          <div className="skeleton mt-2 h-14 rounded-2xl" />
+          <div className="skeleton h-[118px] rounded-[10px]" />
+          <div className="skeleton h-[118px] rounded-[10px]" />
+          <div className="skeleton mt-2 h-14 rounded-[10px]" />
         </div>
       ) : tab === "deposit" ? (
         <Deposit s={s} slip={slip} />
@@ -63,7 +63,7 @@ export function TradeCard({ initial = "deposit" }: { initial?: Tab }) {
 function Slippage({ value, onChange, onClose }: { value: number; onChange: (v: number) => void; onClose: () => void }) {
   const [custom, setCustom] = useState("");
   return (
-    <div className="rise absolute right-0 top-10 z-30 w-64 rounded-2xl border border-line-2 bg-raise-2 p-4 shadow-2xl">
+    <div className="rise absolute right-0 top-10 z-30 w-64 rounded-[10px] border border-line-2 bg-raise-2 p-4 shadow-2xl">
       <p className="text-[13px] font-medium text-fg">Max slippage</p>
       <div className="mt-3 flex gap-1.5">
         {[DEFAULT_SLIPPAGE_BPS, 10, 100].map((b, i) => (
@@ -103,7 +103,7 @@ function ConnectCta() {
   const { connectors, connect, isPending } = useConnect();
   const c = connectors[0];
   return (
-    <Btn variant="accent" size="lg" className="mt-1 w-full rounded-2xl" disabled={!c || isPending} onClick={() => c && connect({ connector: c, chainId: chainId as never })}>
+    <Btn variant="accent" size="lg" className="mt-1 w-full rounded-[10px]" disabled={!c || isPending} onClick={() => c && connect({ connector: c, chainId: chainId as never })}>
       {isPending ? "Connecting…" : "Connect wallet"}
     </Btn>
   );
@@ -111,7 +111,7 @@ function ConnectCta() {
 
 function Field({ label, children, foot }: { label: string; children: React.ReactNode; foot?: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-transparent bg-well px-4 py-3.5 transition-colors focus-within:border-line-2">
+    <div className="rounded-[10px] border border-transparent bg-well px-4 py-3.5 transition-colors focus-within:border-line-2">
       <p className="text-[13px] text-fg-3">{label}</p>
       <div className="mt-1.5 flex items-center gap-3">{children}</div>
       {foot && <div className="mt-1.5 flex items-center justify-between text-xs text-fg-4">{foot}</div>}
@@ -212,7 +212,7 @@ function Deposit({ s, slip }: { s: Vault; slip: number }) {
         {!address ? (
           <ConnectCta />
         ) : (
-          <Btn variant="accent" size="lg" className="w-full rounded-2xl" disabled={!ready || !guard.ok || dep.pending} onClick={() => setReview(true)}>
+          <Btn variant="accent" size="lg" className="w-full rounded-[10px]" disabled={!ready || !guard.ok || dep.pending} onClick={() => setReview(true)}>
             {label}
           </Btn>
         )}
@@ -234,7 +234,7 @@ function Deposit({ s, slip }: { s: Vault; slip: number }) {
             <Btn
               variant="accent"
               size="lg"
-              className="mt-5 w-full rounded-2xl"
+              className="mt-5 w-full rounded-[10px]"
               onClick={async () => {
                 setReview(false);
                 const r = await track({ pending: "Depositing", done: "Deposited" }, () => dep.submit());
@@ -301,7 +301,7 @@ function Withdraw({ s, slip }: { s: Vault; slip: number }) {
       <div className="relative z-10 -my-3.5 flex justify-center">
         <span className="inline-flex size-10 items-center justify-center rounded-xl border-4 border-raise bg-well text-fg-2"><ArrowDown className="size-4" /></span>
       </div>
-      <div className="rounded-2xl bg-well px-4 py-3.5">
+      <div className="rounded-[10px] bg-well px-4 py-3.5">
         <p className="text-[13px] text-fg-3">You receive</p>
         {[[s.token0, ready?.amount0], [s.token1, ready?.amount1]].map(([t, amt]) => {
           const tk = t as Vault["token0"];
@@ -318,7 +318,7 @@ function Withdraw({ s, slip }: { s: Vault; slip: number }) {
         {!address ? (
           <ConnectCta />
         ) : (
-          <Btn variant="accent" size="lg" className="w-full rounded-2xl" disabled={!ready || w.pending} onClick={() => setReview(true)}>
+          <Btn variant="accent" size="lg" className="w-full rounded-[10px]" disabled={!ready || w.pending} onClick={() => setReview(true)}>
             {bal === 0n ? "No shares to withdraw" : !raw && !all ? "Enter an amount" : err ?? (ready ? "Review withdrawal" : "Preparing…")}
           </Btn>
         )}
@@ -337,7 +337,7 @@ function Withdraw({ s, slip }: { s: Vault; slip: number }) {
             <Btn
               variant="accent"
               size="lg"
-              className="mt-5 w-full rounded-2xl"
+              className="mt-5 w-full rounded-[10px]"
               onClick={async () => {
                 setReview(false);
                 const r = await track({ pending: "Withdrawing", done: "Withdrawn" }, () => w.submit());
@@ -359,7 +359,7 @@ function Tok({ s }: { s: string }) {
 
 function Rows({ rows }: { rows: [React.ReactNode, string][] }) {
   return (
-    <div className="space-y-2.5 rounded-2xl bg-well p-4 text-[13px]">
+    <div className="space-y-2.5 rounded-[10px] bg-well p-4 text-[13px]">
       {rows.map(([k, v], i) => (
         <div key={i} className="flex items-center justify-between gap-4">
           <span className="text-fg-3">{k}</span>

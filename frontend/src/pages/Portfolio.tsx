@@ -20,7 +20,7 @@ export function Portfolio() {
         <div className="panel flex flex-col items-start gap-4 p-8">
           <span className="inline-flex size-12 items-center justify-center rounded-[14px] border border-accent/25 bg-accent-tint text-accent"><Wallet className="size-5" /></span>
           <div>
-            <h2 className="display text-[28px] text-fg">Connect a wallet to see your positions</h2>
+            <h2 className="display text-[20px] text-fg">Connect a wallet to see your positions</h2>
             <p className="mt-1 max-w-[56ch] text-[14px] text-fg-2">You'll see your shares in each agent's vault, what they're worth now, and a withdraw button for each.</p>
           </div>
           <WalletButton />
@@ -62,7 +62,7 @@ function Position({ a }: { a: Agent }) {
               ["Of the vault", `${pct}%`],
             ].map(([k, val]) => (
               <div key={k} className="rounded-[10px] border border-line bg-well/50 p-3">
-                <dt className="text-[11px] uppercase tracking-[0.12em] text-fg-3">{k}</dt>
+                <dt className="text-[12px] text-fg-3">{k}</dt>
                 <dd className={cn("num mt-1 text-[18px]", shares ? "text-fg" : "text-fg-3")}>{val}</dd>
               </div>
             ))}

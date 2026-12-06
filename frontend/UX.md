@@ -45,7 +45,7 @@ Full-bleed hero, the full width and height of the window, black with the green h
 
 Below the hero:
 - **How it works**, in 4 animated steps that are also the product's vocabulary: Decide (the AI reads the pool and proposes) → Check (the pool's own hook enforces the limits; refuse if outside) → Score (a receipt settles against doing nothing an hour later) → Publish (score and identity on ENS; 3 breaks and it's fired).
-- **The race**: the leading agent's race against doing nothing .
+- **The race**: the score chart .
 - **The leash, shown**: the latest refused move, stamped, with the limit it broke and the transaction.
 - Short leaderboard preview → /agents. Footer.
 
