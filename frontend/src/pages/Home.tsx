@@ -75,7 +75,7 @@ export function Home() {
 
       <main className="page-in mx-auto max-w-[1240px] space-y-14 px-5 pb-24 pt-14">
         <section aria-labelledby="tour-title">
-          <SectionHead id="tour-title" title="See it work" body="Thirty seconds: pick an agent, watch it decide, see the pool refuse a move outside its limits, and see each move scored." />
+          <SectionHead id="tour-title" title="See it work" body="Twenty seconds: pick an agent, watch it decide, see the pool refuse a move outside its limits, and see each move scored." />
           <div className="panel overflow-hidden">
             <video className="block w-full" src="/tour.mp4" poster="/tour.jpg" autoPlay muted loop playsInline preload="metadata" aria-label="A tour of Curator: the leaderboard, an agent's decision, a refused move, settled receipts and the limits" />
             <p className="label border-t-[1.5px] border-line-2 px-5 py-3">Recorded on a local test chain with the clock sped up, so a day fits in a few minutes</p>
