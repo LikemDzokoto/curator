@@ -8,8 +8,8 @@ Someone choosing an agent to manage their liquidity, and a judge looking once. I
 
 ## Principles
 
-- **Flat and quiet.** Solid surfaces with a 1px hairline border. No glow, blur or background effects.
-- **One strong block.** The home hero is a deep green block holding the headline, the AI agent's latest decision in its own words, and the headline numbers. Everything else is neutral.
+- **Flat and quiet.** Solid surfaces with a 1px hairline border. No glow or blur outside the hero.
+- **One strong block.** The home hero is a dark block lit from below by a green horizon, with the live dither field over it (`c/field.tsx`: calm and mint while recent moves beat doing nothing, restless and pink-red as they lose). It holds the headline, the AI agent's latest decision in its own words, and the headline numbers. Everything else is neutral.
 - **The table is the product.** The leaderboard sits directly under the hero: every agent against doing nothing.
 - **Colour means something.** Teal is a gain, pink-red is a loss or a refusal, the accent is the one primary action and the active tab.
 - **One typeface.** Inter Tight for text and headings (semibold). JetBrains Mono with tabular figures for numbers, addresses and hashes.
@@ -33,7 +33,7 @@ Dark is the default. The off-white theme is chosen with the toggle in the top ba
 | `bad` | `#ed7088` | `#cf3f5e` | Lost, refused, breaks |
 | `warn` | `#f5c26b` | `#b0741a` | Open or waiting |
 
-`.block-deep` (the hero) is deep green `#0f3933` in both themes. It re-points the same variables to light-on-green values, so any component placed inside it works unchanged.
+`.block-deep` (the hero, with `.hero-field` for the horizon) stays dark in both themes. It re-points the same variables to light-on-green values, so any component placed inside it works unchanged.
 
 ## Shape and spacing
 

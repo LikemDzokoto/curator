@@ -7,6 +7,7 @@ import { Link } from "@/lib/router";
 import { ago, amount, breaksOf, money, toNumber, useAgents, type Agent } from "@/data/curators";
 import { Footer, TopBar } from "@/components/m/shell";
 import { ReceiptBars, type Mark } from "@/components/c/bars";
+import { DitherField } from "@/components/c/field";
 import { Leaderboard } from "@/components/c/board";
 import { Flow } from "@/components/c/motion";
 import { AgentAvatar, BreakMeter, DecisionItem, KindBadge } from "@/components/c/agent";
@@ -16,6 +17,8 @@ export function Home() {
   const rows = agents.flatMap((a) => (a.row ? [a.row] : []));
   const settled = rows.flatMap((r) => r.data.receipts.filter((x) => x.status === "settled" && !x.dustLimited));
   const beat = settled.filter((x) => x.status === "settled" && !x.loss).length;
+  const recent = rows.flatMap((r) => r.data.receipts.filter((x) => x.status === "settled" && !x.dustLimited).slice(0, 10));
+  const pressure = recent.length ? 1 - recent.filter((x) => x.status === "settled" && !x.loss).length / recent.length : 0;
   const refusals = rows.reduce((n, r) => n + r.log.filter((e) => e.kind === "refusal").length, 0);
   const withNav = rows.filter((r) => r.nav != null);
   const deposits = withNav.length ? amount(withNav[0], withNav.reduce((a, r) => a + r.nav!, 0n)) : null;
@@ -25,7 +28,11 @@ export function Home() {
     <div className="min-h-screen">
       <TopBar />
       <main className="page-in mx-auto max-w-[1240px] space-y-10 px-5 pb-24 pt-6">
-        <section className="block-deep relative overflow-hidden px-6 py-8 sm:px-10 sm:py-12" aria-labelledby="hero-title">
+        <section className="block-deep hero-field relative isolate overflow-hidden px-6 py-8 sm:px-10 sm:py-12" aria-labelledby="hero-title">
+          {/* The live field: calm and mint while recent moves beat doing nothing, restless and pink-red as they lose. */}
+          <div aria-hidden className="absolute inset-0 -z-10 [mask-image:radial-gradient(110%_95%_at_75%_100%,black_10%,transparent_78%)]">
+            <DitherField pressure={pressure} alpha={0.5} />
+          </div>
           <div className="grid items-center gap-10 lg:grid-cols-[1.1fr_0.9fr]">
             <div>
               <p className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-[12.5px] text-fg-2">

@@ -188,6 +188,9 @@
     border-radius: 20px;
   }
   .block-deep .panel { box-shadow: none; }
+  /* The home hero: black, lit from below by a green horizon, with the live dither field over it. */
+  .hero-field { background: radial-gradient(120% 95% at 60% 118%, rgb(119 182 148 / 0.42) 0%, rgb(68 114 89 / 0.4) 26%, rgb(15 57 51 / 0.7) 52%, #0a0f0e 82%); }
+  .hero-field .panel { background: rgb(10 24 21 / 0.72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
   .grain {
     background-image: radial-gradient(rgb(245 243 238 / 0.05) 1px, transparent 1px);
     background-size: 22px 22px;
