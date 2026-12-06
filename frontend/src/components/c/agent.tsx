@@ -16,17 +16,28 @@ import {
 } from "@/data/curators";
 import { Countdown, Flow, useNow } from "./motion";
 
-/* ---------- Avatar: a plain monogram. A small dot pulses while the agent is deciding. ---------- */
+/* ---------- Avatar: each agent has its own mark. The AI's is an alpha drawn in one stroke on the accent colour;
+   the rule's is a range between two brackets, in neutral. A small dot shows while the agent is deciding. ---------- */
 
 export function AgentAvatar({ c, size = 40, thinking = false, className }: { c: CuratorInfo; size?: number; thinking?: boolean; className?: string }) {
+  const ai = c.kind === "ai";
   return (
     <span
-      className={cn("relative inline-flex shrink-0 items-center justify-center rounded-full border border-line-2 bg-raise-2 font-semibold", c.kind === "ai" ? "text-accent" : "text-fg-2", className)}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}
+      className={cn("relative inline-flex shrink-0 items-center justify-center rounded-[28%]", ai ? "bg-accent text-ink" : "border-[1.5px] border-line-2 bg-raise-2 text-fg-2", className)}
+      style={{ width: size, height: size }}
       aria-hidden
     >
-      {c.short[0]}
-      {thinking && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-bg bg-accent" />}
+      <svg viewBox="0 0 24 24" width={size * 0.62} height={size * 0.62} fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+        {ai ? (
+          <path d="M18 6.5c-2.6 5.6-5.6 11-9.4 11a4.6 5.5 0 0 1 0-11c3.8 0 6.8 5.4 9.4 11" />
+        ) : (
+          <>
+            <path d="M8.5 5.5H5.5v13h3M15.5 5.5h3v13h-3" />
+            <path d="M12 9.5v5" />
+          </>
+        )}
+      </svg>
+      {thinking && <span className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-bg bg-good" />}
     </span>
   );
 }

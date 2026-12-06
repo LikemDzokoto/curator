@@ -36,7 +36,7 @@ export function Home() {
           <DitherField pressure={pressure} alpha={0.34} />
         </div>
 
-        <div className="mx-auto w-full max-w-[1360px] px-6 pb-16 pt-14 lg:pt-20">
+        <div className="mx-auto w-full max-w-[1240px] px-5 pb-16 pt-14 lg:pt-20">
           <h1 id="hero-title" className="display rise max-w-[15ch] text-[clamp(46px,8.4vw,128px)] leading-[0.92] text-fg">
             Hire an <span className="text-accent">AI agent</span> to run your <span className="text-accent">liquidity.</span>
           </h1>
