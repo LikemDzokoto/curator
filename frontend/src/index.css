@@ -252,6 +252,11 @@
 @keyframes page-in {
   from { opacity: 0; transform: translateY(10px); }
 }
+/* A light that travels around a frame: marks the tour as a playing video. Stops when paused. */
+@property --orbit { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes orbit { to { --orbit: 360deg; } }
+.orbit { padding: 2px; border-radius: 15px; background: conic-gradient(from var(--orbit), var(--line-2) 0deg, var(--line-2) 250deg, var(--accent) 320deg, var(--line-2) 360deg); animation: orbit 5s linear infinite; }
+.orbit-paused { animation-play-state: paused; }
 @keyframes grow { from { transform: scaleY(0); } }
 @keyframes fill { from { transform: scaleX(0); } }
 @keyframes fresh { from { background-color: var(--accent-tint); } to { background-color: transparent; } }

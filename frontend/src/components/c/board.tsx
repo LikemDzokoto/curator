@@ -4,6 +4,7 @@ import { chain } from "@/lib/env";
 import { Link } from "@/lib/router";
 import { amount, breaksOf, money, type Agent } from "@/data/curators";
 import { AgentAvatar, BreakMeter, KindBadge, Spark } from "./agent";
+import { EnsName } from "./ens";
 import { Flow } from "./motion";
 
 const th = "label px-3 py-3.5 font-normal";
@@ -14,7 +15,7 @@ export function Leaderboard({ agents }: { agents: Agent[] }) {
       <table className="w-full min-w-[820px] text-left text-[14px]">
         <thead>
           <tr className="border-b-[1.5px] border-line-2">
-            <th className={cn(th, "pl-5")}>Agent</th>
+            <th className={cn(th, "pl-5")}>Agent · ENS name</th>
             <th className={cn(th, "text-right")}>vs doing nothing</th>
             <th className={cn(th, "text-right")}>Win rate</th>
             <th className={cn(th, "text-right")}>Scored</th>
@@ -37,7 +38,7 @@ export function Leaderboard({ agents }: { agents: Agent[] }) {
                     <AgentAvatar c={a.c} size={34} />
                     <span className="min-w-0">
                       <span className="flex items-center gap-2 font-medium text-fg">{a.c.short} <KindBadge c={a.c} /></span>
-                      <span className="block truncate text-[12px] text-fg-3">{a.c.name}</span>
+                      <span className="mt-1 block"><EnsName name={a.c.name} /></span>
                     </span>
                   </Link>
                 </td>

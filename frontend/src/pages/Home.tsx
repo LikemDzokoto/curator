@@ -9,6 +9,8 @@ import { Footer, TopBar } from "@/components/m/shell";
 import { ReceiptBars, type Mark } from "@/components/c/bars";
 import { DitherField } from "@/components/c/field";
 import { LeashDiagram } from "@/components/c/leash";
+import { EnsName } from "@/components/c/ens";
+import { Tour } from "@/components/c/tour";
 import { Leaderboard } from "@/components/c/board";
 import { Flow } from "@/components/c/motion";
 import { AgentAvatar, BreakMeter, DecisionItem, KindBadge } from "@/components/c/agent";
@@ -75,11 +77,8 @@ export function Home() {
 
       <main className="page-in mx-auto max-w-[1240px] space-y-14 px-5 pb-24 pt-14">
         <section aria-labelledby="tour-title">
-          <SectionHead id="tour-title" title="See it work" body="Twenty seconds: pick an agent, watch it decide, see the pool refuse a move outside its limits, and see each move scored." />
-          <div className="panel overflow-hidden">
-            <video className="block w-full" src="/tour.mp4" poster="/tour.jpg" autoPlay muted loop playsInline preload="metadata" aria-label="A tour of Curator: the leaderboard, an agent's decision, a refused move, settled receipts and the limits" />
-            <p className="label border-t-[1.5px] border-line-2 px-5 py-3">Recorded on a local test chain with the clock sped up, so a day fits in a few minutes</p>
-          </div>
+          <SectionHead id="tour-title" title="Watch it work" body="A twenty-second video: pick an agent, watch it decide, see the pool refuse a move outside its limits, and see each move scored." />
+          <Tour />
         </section>
 
         <section aria-labelledby="board-title">
@@ -134,7 +133,7 @@ function HeroAgent({ a }: { a: Agent }) {
           <AgentAvatar c={a.c} size={44} />
           <span>
             <span className="flex items-center gap-2 text-[16px] font-semibold text-fg">{a.c.short} <KindBadge c={a.c} /></span>
-            <span className="block text-[13px] text-fg-3">{a.c.name}</span>
+            <span className="mt-1 block"><EnsName name={a.c.name} /></span>
           </span>
         </span>
         <ArrowUpRight className="size-5 text-fg-3 transition-colors group-hover:text-accent" />

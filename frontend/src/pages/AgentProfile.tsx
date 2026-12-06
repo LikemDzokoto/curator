@@ -11,6 +11,7 @@ import { TopBar, Footer } from "@/components/m/shell";
 import { Countdown, Flow, useNow } from "@/components/c/motion";
 import { AgentAvatar, BreakMeter, DecisionItem, KindBadge, ThoughtCard, TxLink, useThinking } from "@/components/c/agent";
 import { TradeCard, VaultOptsContext } from "./trade/TradeCard";
+import { EnsName } from "@/components/c/ens";
 import { sameAddress, useAccount, useEnsRecords } from "@/data/ens";
 import { AgentChart } from "./Home";
 
@@ -102,6 +103,10 @@ function Header({ a }: { a: Agent }) {
   const { c, row } = a;
   const t = useThinking(row);
   const s = row?.data.standing;
+  // The tick on the name: the ENS records agree with the vault's chain (signing key and curator account).
+  const ens = useEnsRecords(c.name);
+  const account = useAccount(row?.d.curator);
+  const verified = !!row && !!account.data && sameAddress(ens.data?.signer, account.data.signer) && sameAddress(ens.data?.contract, row.d.curator);
   return (
     <header className="mt-4 flex flex-wrap items-start justify-between gap-6">
       <div className="flex items-start gap-4">
@@ -111,7 +116,10 @@ function Header({ a }: { a: Agent }) {
             <h1 className="display text-[28px] text-fg">{c.short}</h1>
             <KindBadge c={c} />
           </div>
-          <div className="mt-1 text-[14px] text-fg-3">{c.name}</div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <EnsName name={c.name} size="md" verified={verified} />
+            <span className="text-[12.5px] text-fg-3">{verified ? "ENS records match the vault's chain" : "identity published on ENS"}</span>
+          </div>
           <p className="mt-2 max-w-[60ch] text-[14px] leading-6 text-fg-2">{c.blurb}</p>
         </div>
       </div>

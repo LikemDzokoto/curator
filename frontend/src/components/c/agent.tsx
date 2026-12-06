@@ -14,6 +14,7 @@ import {
   type CuratorRow,
   type LogLine,
 } from "@/data/curators";
+import { EnsName } from "./ens";
 import { Countdown, Flow, useNow } from "./motion";
 
 /* ---------- Avatar: each agent has its own mark. The AI's is an alpha drawn in one stroke on the accent colour;
@@ -187,6 +188,7 @@ export function DecisionItem({ row, e, showAgent = false, i = 0 }: { row: Curato
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               {showAgent && <Link href={`/agents/${row.curator.slug}`} className="text-[13px] font-medium text-fg hover:text-accent">{row.curator.short}</Link>}
+              {showAgent && <EnsName name={row.curator.name} />}
               <KindChip kind={e.kind} stress={e.stress} bound={e.bound} />
               <span className="num text-[12px] text-fg-4">{e.time.slice(0, 16).replace("T", " ")} UTC</span>
             </div>
@@ -251,7 +253,7 @@ export function AgentCard({ c, row, state }: { c: CuratorInfo; row?: CuratorRow;
             <span className="truncate text-[15px] font-semibold text-fg">{c.short}</span>
             <ArrowUpRight className="size-4 text-fg-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent" />
           </div>
-          <div className="truncate text-[12px] text-fg-3">{c.name}</div>
+          <div className="mt-1"><EnsName name={c.name} /></div>
           <KindBadge c={c} className="mt-1.5" />
         </div>
       </div>
