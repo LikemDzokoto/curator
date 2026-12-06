@@ -4,6 +4,39 @@
 
 ETHGlobal Agentic Markets. Uniswap, "Build with Uniswap: Continuity", starting point **Extend Open Source**. Partners: Uniswap and ENS.
 
+| | |
+|---|---|
+| **Site** | [curator-agents.vercel.app](https://curator-agents.vercel.app) |
+| **Vaults** | Unichain Sepolia: [AI agent](https://sepolia.uniscan.xyz/address/0x566DABB17c3D8270864e73c7DccFDd2bE1fA68A0) · [simple rule](https://sepolia.uniscan.xyz/address/0x9a02e4E7E7E33c25881c3232d21a9DB3C3bd68a0) |
+| **Names** | Ethereum Sepolia: [alpha.curators.eth](https://sepolia.app.ens.domains/alpha.curators.eth) · [rule.curators.eth](https://sepolia.app.ens.domains/rule.curators.eth) |
+| **Walkthrough** | [How it works and how to run it](docs/curator/walkthrough.md) ([PDF](docs/curator/walkthrough.pdf)) |
+
+```mermaid
+flowchart LR
+  subgraph U["Unichain Sepolia: the money"]
+    H1["Alpha's vault<br/>MandateHook + v4 pool"]
+    H2["Rule's vault<br/>MandateHook + v4 pool"]
+    C1["CuratorAccount"]
+    C2["CuratorAccount"]
+    H1 -.->|ERC-1271| C1
+    H2 -.->|ERC-1271| C2
+  end
+  subgraph E["Ethereum Sepolia: the names"]
+    N1["alpha.curators.eth"]
+    N2["rule.curators.eth"]
+    R["CuratorRegistry"]
+    I["ERC-8004 identities"]
+  end
+  N1 -->|curator.contract| C1
+  N2 -->|curator.contract| C2
+  N1 & N2 --> I
+  R -->|enrols names that agree| N1 & N2
+  K(["keeper"]) -->|score, unlink| E
+  K -->|revoke after 3 breaks| C1 & C2
+```
+
+The two chains never call each other. The names point at the Unichain contracts; the keeper and the site read both.
+
 ## The problem
 
 Liquidity providers increasingly let someone else, now often an AI agent, move their position. Three things are usually taken on trust:
@@ -11,6 +44,25 @@ Liquidity providers increasingly let someone else, now often an AI agent, move t
 - **What the manager is allowed to do.** Nothing on chain limits how far or how often it moves.
 - **Whether its moves helped.** A rebalance that locked in a loss looks the same as one that earned.
 - **Who the manager is.** An address says nothing about its rules or its record.
+
+## System
+
+```mermaid
+flowchart LR
+  A[agent loop] -->|prompt| L[DeepSeek]
+  A -->|reads, executeRebalance, settle| H[MandateHook]
+  S[swap script] -->|synthetic swaps| P[v4 pool]
+  P --- H
+  A -->|writes| J[(decision log)]
+  W[web server] -->|serves| J
+  K[keeper] -->|reads receipts, reverts| H
+  K -->|score, clear links| E[ENS name and registry, Ethereum Sepolia]
+  K -->|revoke| C[CuratorAccount]
+  H -->|ERC-1271 check| C
+  B[browser] -->|names, records| E
+  B[browser] --> W
+  B -->|eth_call, getLogs, receipts| H
+```
 
 ## What Curator does
 
@@ -32,6 +84,34 @@ flowchart LR
   K -->|revoke| C
 ```
 
+## One decision, end to end
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant L as Agent loop
+  participant M as DeepSeek
+  participant H as MandateHook (pool)
+  participant C as CuratorAccount
+  participant K as Keeper
+  L->>H: read tick, range, receipts, limits
+  L->>M: pool state + limits
+  M-->>L: MOVE -120..120 "price left the range" (or HOLD)
+  L->>L: size the move, sign an EIP-712 Rebalance
+  L->>H: executeRebalance(intent, signature)
+  H->>C: isValidSignature? (no once revoked)
+  alt outside the limits
+    H-->>L: revert ShiftTooLarge (a break, logged)
+    K->>K: count verified breaks, revoke at 3
+  else inside the limits
+    H-->>L: liquidity moved, Decision Receipt opened
+    Note over H: one hour later
+    L->>H: settleReceipt(id)
+    H-->>L: beat doing nothing by +x, or lost by -x
+    K->>K: write the total to curator.score
+  end
+```
+
 ## How it works
 
 1. Each vault's immutable `curator` is a `CuratorAccount`. It accepts its signer's EIP-712 `Rebalance` until the keeper or operator revokes it, permanently. It holds no funds.
@@ -51,7 +131,7 @@ Each decision, including a HOLD, is appended to a log with what the rule would h
 
 ## ENS: choosing a curator by name
 
-On ENSv2 Sepolia, `alpha.curators.eth` (AI) and `rule.curators.eth` are the intended names.
+On ENSv2 Sepolia, `alpha.curators.eth` (AI) and `rule.curators.eth` are registered, linked to ERC-8004 agents 11964 and 11966, and enrolled in `CuratorRegistry` [`0x48C6…abb7`](https://sepolia.etherscan.io/address/0x48C6aa26052a7066Eeb43b5dd41786132bc9abb7). The site reads every record back and marks whether it matches the Unichain contracts.
 
 | Record | Holds |
 |---|---|
@@ -77,17 +157,38 @@ A break is a transaction signed by the curator, mined and reverted by the hook f
 | Limits | [`BoundsCheck.checkMove`](src/libraries/BoundsCheck.sol#L71) |
 | Settle a receipt | [`settleReceipt`](src/MandateHook.sol#L511), [`ReceiptOps.settle`](src/libraries/ReceiptOps.sol#L53) |
 
-## Testnet transactions
+## Live on testnet
 
-To be filled in from the real deployment (Unichain Sepolia unless noted).
+**Contracts (Unichain Sepolia)**
 
-| What | Transaction |
-|---|---|
-| A refused (reverted) move, labelled stress test | TODO |
-| An executed move | TODO |
-| A settled receipt | TODO |
-| Revocation | TODO |
-| ENS registration, links, records (Ethereum Sepolia) | TODO |
+| | AI agent (Alpha) | Simple rule |
+|---|---|---|
+| Vault (MandateHook) | [`0x566D…68A0`](https://sepolia.uniscan.xyz/address/0x566DABB17c3D8270864e73c7DccFDd2bE1fA68A0) | [`0x9a02…68a0`](https://sepolia.uniscan.xyz/address/0x9a02e4E7E7E33c25881c3232d21a9DB3C3bd68a0) |
+| CuratorAccount | [`0xBAf5…CC7A`](https://sepolia.uniscan.xyz/address/0xBAf5A36B4BF7ebaDD7bb68690be1E912F917CC7A) | [`0x6cE8…9fcd`](https://sepolia.uniscan.xyz/address/0x6cE83e50D84aD345Ce3efc3D1d3C27C87F4C9fcd) |
+| Signer | `0x4dAa…6bC9` | `0xB63C…49eC` |
+| ENS name | [alpha.curators.eth](https://sepolia.app.ens.domains/alpha.curators.eth) | [rule.curators.eth](https://sepolia.app.ens.domains/rule.curators.eth) |
+| ERC-8004 agent | 11964 | 11966 |
+
+Shared: swap router [`0xfADd…d2d9`](https://sepolia.uniscan.xyz/address/0xfADd8aAbD6105266C29e0100d6b41b93C46cD2d9), Chainlink ETH/USD [`0xd9c9…6a9a`](https://sepolia.uniscan.xyz/address/0xd9c93081210dFc33326B2af4C2c11848095E6a9a), mock USDC [`0x4d7d…077b`](https://sepolia.uniscan.xyz/address/0x4d7d2C3437624c25C9EaA5aCF13F4eeaADb5077b). Addresses are also in `deployments/1301-*.json`.
+
+**Transactions**
+
+| What | Chain | Transaction |
+|---|---|---|
+| Alpha's vault deployed | Unichain Sepolia | [`0x8d5a…4323`](https://sepolia.uniscan.xyz/tx/0x8d5a5698598b66b93da56b9b4101767fd706f45d809be6671556c15e7ccc4323) |
+| Alpha's first deposit | Unichain Sepolia | [`0xe1f9…325a`](https://sepolia.uniscan.xyz/tx/0xe1f956971f58b90fcdeee1855b645497de08520312dcaf13a482704004bf325a) |
+| Rule's vault deployed | Unichain Sepolia | [`0xccc5…38cd`](https://sepolia.uniscan.xyz/tx/0xccc559a33e0349a7168dc6fc893cf9ef4b28e9a0e6bfd724980228a0c5b438cd) |
+| Rule's first deposit | Unichain Sepolia | [`0xd473…410`](https://sepolia.uniscan.xyz/tx/0xd473588b03feff836c25124b7fbebcb8e856d15eeecff963b256b9652295c410) |
+| `curators.eth` registered | Ethereum Sepolia | [`0xd725…bb71`](https://sepolia.etherscan.io/tx/0xd725bf8076cac7488f7cf2af0487c2cfc12f94c4d666873f02909f4d6ceabb71) |
+| ERC-8004 identities (Alpha, Rule) | Ethereum Sepolia | [`0x9577…63a`](https://sepolia.etherscan.io/tx/0x9577f3a50185f1e812ba4fe23e1e8ef4834b3909beb3cc32c8bce252b726d63a) · [`0xcd24…b53`](https://sepolia.etherscan.io/tx/0xcd242775fa9f311a4c82ba33afd57aa63286d45013ffee86162bab0908a3bb53) |
+| ENS name linked to its identity | Ethereum Sepolia | [`0x4330…aa3`](https://sepolia.etherscan.io/tx/0x433018de57d391b4fee6f7b11f70fc519de6fb9fa4cdc1e0796732d6db113aa3) |
+| Records published (contract, limits, page) | Ethereum Sepolia | [`0x4a8e…721`](https://sepolia.etherscan.io/tx/0x4a8eca10ee421f4045cf5c7c81d3a0c03ac376928f2d0e203777cc2ddf389721) |
+| `CuratorRegistry` deployed | Ethereum Sepolia | [`0x4a7f…677`](https://sepolia.etherscan.io/tx/0x4a7fc2e0e7ee6d78a2e3bbfeae685bba1afa949e4d92908c6425a91658bf0677) |
+| Names enrolled (Alpha, Rule) | Ethereum Sepolia | [`0xf71a…9db8`](https://sepolia.etherscan.io/tx/0xf71a7b6205238eea9a649118eab9d99376fac8465fe1c83160b99772798f9db8) · [`0xe89e…e2a`](https://sepolia.etherscan.io/tx/0xe89e25f70bb5e7badf52656b81ce0ac49160b938fa2eaf7c3eb706c057c74e2a) |
+| An executed move | Unichain Sepolia | added when the agent loops are running |
+| A refused move (labelled stress test) | Unichain Sepolia | added after the stress run |
+| A settled receipt | Unichain Sepolia | added an hour after the first move |
+| Revocation | Unichain Sepolia | only after three verified breaks; not expected in the demo window |
 
 ## Honest limits
 
@@ -108,7 +209,9 @@ forge script script/DeployCuratorVaults.s.sol --rpc-url "$RPC_URL" --broadcast -
 # register the names: docs/curator/ens.md
 ```
 
-Then run the loops from `agent/`, each as its own process: `src/loop.ts` (AI), `src/rule.ts`, `src/swap.ts` and `src/keeper.ts`, with `npx tsx`. `deploy/compose.yaml` runs the same four with the web page.
+Then run the loops from `agent/`, each as its own process: `src/loop.ts` (AI), `src/rule.ts`, `src/swap.ts` and `src/keeper.ts`, with `npx tsx`. `deploy/compose.yaml` runs the same four with the web page and serves the decision logs at `/log/`. The site (`frontend/`, on Vercel) reads the chains directly and the logs from `VITE_LOG_URL`.
+
+**Locally, without Docker or testnet ETH:** `anvil`, then `bash script/local-up.sh` (both vaults, hooks and pools on anvil) and `bash script/local-agents.sh` (both curators, swaps and a clock that moves an hour a minute), then `npm --prefix frontend run dev`. Every step: [the walkthrough](docs/curator/walkthrough.md).
 
 | Folder | Holds |
 |---|---|
@@ -199,7 +302,7 @@ Each curator vault's mandate, as `mandate()` returns it. Every value is fixed at
 
 ## What is old and what is new
 
-**Pre-existing (UHI11 hookathon), tag `pre-event` at `7990722`:** the limits hook, `MandateHook` (signed intents, price guard, Decision Receipts, passive fallback), its libraries and tests, an earlier Unichain Sepolia deployment (`deployments/1301.json`) and the front-end app apart from `/curator`. `src/` is unchanged since the tag.
+**Pre-existing (UHI11 hookathon), tag** `pre-event` **at** `7990722`**:** the limits hook, `MandateHook` (signed intents, price guard, Decision Receipts, passive fallback), its libraries and tests, an earlier Unichain Sepolia deployment (`deployments/1301.json`) and the front-end app apart from `/curator`. `src/` is unchanged since the tag.
 
 These 16 commits were made after this event opened (3 Dec 17:00 UTC) but belong to the UHI11 submission and are counted as pre-existing:
 `c914924` `e9965a0` `2b28acb` `a699f1d` `0fbb2ad` `e221ec1` `5251909` `5ea56fa` `086efe1` `0a20d54` `cdbb0d6` `12ef526` `819d67d` `67bfdc8` `59c80c3` `7990722`
@@ -216,7 +319,10 @@ These 16 commits were made after this event opened (3 Dec 17:00 UTC) but belong 
 | ENS names, records and narrow keeper rights | `script/EnsV2.s.sol`, `test/EnsV2.fork.t.sol`, [docs/curator/ens.md](docs/curator/ens.md) |
 | ENS curator registry: enrolment checks name, key, contract and ERC-8004 link | `script/curator/CuratorRegistry.sol`, `test/CuratorRegistry.t.sol` |
 | Keeper: score to ENS, revoke and unlink at three verified breaks | `agent/src/keeper.ts`, `keeper-core.ts` |
-| Leaderboard and bare page | `frontend/src/data/leaderboard.ts`, `frontend/src/pages/Curator.tsx` |
+| The site: Home, Agents, Agent profile, Live, Portfolio, Proof, Docs | `frontend/src/pages/`, `frontend/src/components/c/`, [DESIGN.md](frontend/DESIGN.md), [UX.md](frontend/UX.md) |
+| Agent thoughts on the page: read-only decision-log endpoint | `agent/src/serve-log.ts`, `deploy/nginx.conf` |
+| ENS records read and checked against the chain | `frontend/src/data/ens.ts` |
+| Local run on anvil and the walkthrough | `script/DeployCuratorVaultsLocal.s.sol`, `script/local-*.sh`, `agent/src/local-clock.ts`, [docs/curator/walkthrough.md](docs/curator/walkthrough.md) |
 | Containers | `deploy/` |
 
 Not built: a vault created by the depositor for a chosen curator (each curator has one pre-made vault).
@@ -226,10 +332,9 @@ Planning documents: [ARCHITECTURE.md](ARCHITECTURE.md), `docs/adr/0012`–`0018`
 ## Prior art and credits
 
 - **CuratedLP** (ETHGlobal): a v4 hook vault with a rate-limited curator and per-rebalance performance logs, as noted in pre-build research (not re-verified). This project adds signed intents and a receipt priced against doing nothing.
-- Also named in the course material as neighbouring work: Hindsight and IRF, LPDAO, Lime, Axiom, Hookr, Bunni. The track's Workshop 9 framing, "pair automation with accountability", set the problem.
-- **Dependencies:** Uniswap [v4-core](https://github.com/Uniswap/v4-core) and [v4-periphery](https://github.com/Uniswap/v4-periphery), [OpenZeppelin uniswap-hooks](https://github.com/OpenZeppelin/uniswap-hooks) v1.2.1 and Contracts, [forge-std](https://github.com/foundry-rs/forge-std), solmate (tests). Frontend: viem, wagmi, TanStack Query, React, shadcn/ui, Radix UI, Recharts, Lucide, class-variance-authority, clsx, tailwind-merge, Geist fonts; Vite, TypeScript, Tailwind CSS, Vitest, jsdom, Testing Library, playwright-core. Replay: requests, pandas, NumPy, Matplotlib. Pinned commits: [docs/decisions.md](docs/decisions.md).
+- **Dependencies:** Uniswap [v4-core](https://github.com/Uniswap/v4-core) and [v4-periphery](https://github.com/Uniswap/v4-periphery), [OpenZeppelin uniswap-hooks](https://github.com/OpenZeppelin/uniswap-hooks) v1.2.1 and Contracts, [forge-std](https://github.com/foundry-rs/forge-std), solmate (tests). Frontend: viem, wagmi, TanStack Query, React, shadcn/ui, Radix UI, Recharts, Lucide, class-variance-authority, clsx, tailwind-merge, Inter Tight, JetBrains Mono and Archivo (Fontsource); Vite, TypeScript, Tailwind CSS, Vitest, jsdom, Testing Library, playwright-core. Replay: requests, pandas, NumPy, Matplotlib. Pinned commits: [docs/decisions.md](docs/decisions.md).
 - **Derived code:** `frontend/src/data/math.ts` ports tick and amount maths from v4-core `TickMath` and `SqrtPriceMath` (MIT). `script/DemoRouter.sol` follows the shape of v4-core's `PoolSwapTest`. `frontend/src/components/ui/` is [shadcn/ui](https://ui.shadcn.com) source (MIT).
-- No code was copied from workshops, curriculum, other hackathon projects or past projects.
+- The site's motion pieces (the race against doing nothing, the dithered field, the rolling countdown) are adapted from the author's own earlier project. No other code was copied from workshops, curriculum, other hackathon projects or past projects.
 
 ## Partner integrations
 
