@@ -11,6 +11,10 @@ ETHGlobal Agentic Markets. Uniswap, "Build with Uniswap: Continuity", starting p
 | **Names** | Ethereum Sepolia: [alpha.curators.eth](https://sepolia.app.ens.domains/alpha.curators.eth) · [rule.curators.eth](https://sepolia.app.ens.domains/rule.curators.eth) |
 | **Walkthrough** | [How it works and how to run it](docs/curator/walkthrough.md) ([PDF](docs/curator/walkthrough.pdf)) |
 
+![A tour of Curator: the leaderboard, an agent deciding, a refused move, settled receipts and the limits](docs/curator/tour.gif)
+
+*Recorded on a local test chain with the clock sped up.*
+
 ```mermaid
 flowchart LR
   subgraph U["Unichain Sepolia: the money"]
@@ -185,7 +189,7 @@ Shared: swap router [`0xfADd…d2d9`](https://sepolia.uniscan.xyz/address/0xfADd
 | Records published (contract, limits, page) | Ethereum Sepolia | [`0x4a8e…721`](https://sepolia.etherscan.io/tx/0x4a8eca10ee421f4045cf5c7c81d3a0c03ac376928f2d0e203777cc2ddf389721) |
 | `CuratorRegistry` deployed | Ethereum Sepolia | [`0x4a7f…677`](https://sepolia.etherscan.io/tx/0x4a7fc2e0e7ee6d78a2e3bbfeae685bba1afa949e4d92908c6425a91658bf0677) |
 | Names enrolled (Alpha, Rule) | Ethereum Sepolia | [`0xf71a…9db8`](https://sepolia.etherscan.io/tx/0xf71a7b6205238eea9a649118eab9d99376fac8465fe1c83160b99772798f9db8) · [`0xe89e…e2a`](https://sepolia.etherscan.io/tx/0xe89e25f70bb5e7badf52656b81ce0ac49160b938fa2eaf7c3eb706c057c74e2a) |
-| An executed move | Unichain Sepolia | added when the agent loops are running |
+| An executed move: the AI agent (DeepSeek) · the simple rule | Unichain Sepolia | [`0xa742…2e08`](https://sepolia.uniscan.xyz/tx/0xa74282421042595d88d8edd460d40f0653e32bcff1bc9a4a039c96aa986d2e08) · [`0x54fa…cea3`](https://sepolia.uniscan.xyz/tx/0x54fa9b0a0710bc2fb89c1a2ec1734360894e43202096cd872bb76858df67cea3) |
 | A refused move (labelled stress test) | Unichain Sepolia | added after the stress run |
 | A settled receipt | Unichain Sepolia | added an hour after the first move |
 | Revocation | Unichain Sepolia | only after three verified breaks; not expected in the demo window |
