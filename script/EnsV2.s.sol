@@ -131,8 +131,8 @@ contract EnsV2 is Script {
         vm.stopBroadcast();
     }
 
-    /// Publish each curator's account (from the deployment files), the mandate limits and the page's address (env
-    /// PUBLIC_URL). Run after DeployCuratorVaults and register().
+    /// Publish each curator's account (from the deployment files), the mandate limits and its page on the site (env
+    /// PUBLIC_URL, the site's origin; each name gets PUBLIC_URL/agents/<sub>). Run after DeployCuratorVaults and register().
     function publish() external {
         uint256 pk = vm.envUint("PRIVATE_KEY");
         string memory endpoint = vm.envString("PUBLIC_URL");
@@ -141,8 +141,8 @@ contract EnsV2 is Script {
         string memory agent = vm.readFile("./deployments/1301-agent.json");
         string memory rule = vm.readFile("./deployments/1301-rule.json");
         vm.startBroadcast(pk);
-        _publish(resolver, dnsName("alpha", label), vm.parseJsonAddress(agent, ".curator"), endpoint);
-        _publish(resolver, dnsName("rule", label), vm.parseJsonAddress(rule, ".curator"), endpoint);
+        _publish(resolver, dnsName("alpha", label), vm.parseJsonAddress(agent, ".curator"), string.concat(endpoint, "/agents/alpha"));
+        _publish(resolver, dnsName("rule", label), vm.parseJsonAddress(rule, ".curator"), string.concat(endpoint, "/agents/rule"));
         vm.stopBroadcast();
     }
 
