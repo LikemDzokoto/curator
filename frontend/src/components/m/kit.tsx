@@ -7,11 +7,11 @@ import { addressUrl, txUrl } from "@/lib/env";
 
 type BtnVariant = "primary" | "accent" | "ghost" | "quiet";
 const btnBase =
-  "arrow-nudge inline-flex items-center justify-center gap-2 rounded-[10px] font-medium transition-[background,color,border-color,opacity] duration-150 disabled:pointer-events-none disabled:opacity-40 select-none whitespace-nowrap";
+  "arrow-nudge inline-flex items-center justify-center gap-2 rounded-[8px] font-semibold transition-[background,color,border-color,opacity] duration-150 disabled:pointer-events-none disabled:opacity-40 select-none whitespace-nowrap";
 const btnVariants: Record<BtnVariant, string> = {
   primary: "bg-cream text-ink hover:bg-sand",
   accent: "bg-accent text-ink hover:bg-accent-hi",
-  ghost: "border border-line-2 text-fg hover:bg-raise-2 hover:border-fg-4",
+  ghost: "border-[1.5px] border-line-2 text-fg hover:bg-raise-2 hover:border-fg-4",
   quiet: "text-fg-2 hover:text-fg hover:bg-raise-2",
 };
 const btnSizes = { sm: "h-8 px-3.5 text-[13px]", md: "h-10 px-5 text-sm", lg: "h-12 px-6 text-[15px]" };

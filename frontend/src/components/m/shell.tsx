@@ -32,7 +32,7 @@ export function LiveChip() {
   const block = useBlockNumber({ chainId: chainId as never, watch: true, query: { refetchInterval: 4000 } });
   const ok = block.data !== undefined && !block.isError;
   return (
-    <span className="hidden items-center gap-2 rounded-[8px] border border-line px-2.5 py-1 text-xs text-fg-3 md:inline-flex" title={ok ? "Latest block" : "Not connected to the chain"}>
+    <span className="hidden items-center gap-2 rounded-[8px] border-[1.5px] border-line-2 px-2.5 py-1 text-xs text-fg-3 md:inline-flex" title={ok ? "Latest block" : "Not connected to the chain"}>
       <span className={cn("size-1.5 rounded-full", ok ? "live-dot bg-good" : "bg-fg-4")} />
       {chain.name}
       {ok && <Roll value={block.data!.toString()} className="text-fg-3" />}
@@ -82,7 +82,7 @@ export function ThemeToggle() {
   };
   return (
     <button onClick={flip} aria-label={light ? "Switch to the dark theme" : "Switch to the off-white theme"} title={light ? "Dark theme" : "Off-white theme"}
-      className="press inline-flex size-8 items-center justify-center rounded-[8px] border border-line text-fg-3 transition-colors hover:border-line-2 hover:text-fg">
+      className="press inline-flex size-8 items-center justify-center rounded-[8px] border-[1.5px] border-line-2 text-fg-3 transition-colors hover:border-fg-4 hover:text-fg">
       <span key={String(light)} className="pop inline-flex">{light ? <Moon className="size-4" /> : <Sun className="size-4" />}</span>
     </button>
   );
@@ -119,7 +119,7 @@ function NavTabs({ onPick, stacked }: { onPick?: () => void; stacked?: boolean }
 export function TopBar({ landing }: { landing?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-bg">
+    <header className="sticky top-0 z-40 border-b-[1.5px] border-line-2 bg-bg">
       <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-3 px-5">
         <Wordmark />
         <nav className="ml-5 hidden items-center lg:flex" aria-label="App">
@@ -170,8 +170,8 @@ export function AppPage({ title, intro, right, children }: { eyebrow?: string; t
       <main className="page-in mx-auto max-w-[1240px] px-5 pb-24 pt-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="display text-[28px] text-fg [&_em]:not-italic">{title}</h1>
-            {intro && <p className="mt-1 text-[14px] text-fg-3">{intro}</p>}
+            <h1 className="display text-[40px] text-fg [&_em]:not-italic">{title}</h1>
+            {intro && <p className="mt-2 max-w-[70ch] text-[14px] text-fg-3">{intro}</p>}
           </div>
           {right}
         </div>

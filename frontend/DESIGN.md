@@ -8,11 +8,11 @@ Someone choosing an agent to manage their liquidity, and a judge looking once. I
 
 ## Principles
 
-- **Flat and quiet.** Solid surfaces with a 1px hairline border. No glow or blur outside the hero.
-- **One strong block.** The home hero is a dark block lit from below by a green horizon, with the live dither field over it (`c/field.tsx`: calm and mint while recent moves beat doing nothing, restless and pink-red as they lose). It holds the headline, the AI agent's latest decision in its own words, and the headline numbers. Everything else is neutral.
+- **Solid and firm.** Opaque surfaces with a 1.5px border you can see. No glass, no gradient edges, no glow, no pulsing dots.
+- **Loud headings, quiet everything else.** Headings are heavy upper-case Archivo (`.display`); body text is Inter Tight; numbers, addresses and small labels (`.label`) are JetBrains Mono.
+- **The hero shows the product.** Full width and black in both themes: the headline, three plain actions, then a framed panel with the live numbers, the AI agent's latest decision in its own words, and a looping diagram of the leash (`c/leash.tsx`). The dither field (`c/field.tsx`) sits low and quiet behind the frame: mint while recent moves beat doing nothing, pink-red as they lose.
 - **The table is the product.** The leaderboard sits directly under the hero: every agent against doing nothing.
-- **Colour means something.** Teal is a gain, pink-red is a loss or a refusal, the accent is the one primary action and the active tab.
-- **One typeface.** Inter Tight for text and headings (semibold). JetBrains Mono with tabular figures for numbers, addresses and hashes.
+- **Colour means something.** Teal is a gain, pink-red is a loss or a refusal, the accent is the primary action, the active tab and the words that matter in a headline.
 - **The agent stays visible.** Its latest reason, and the Think → Check → Sign → Execute → Receipt line on every decision.
 
 ## Themes
@@ -21,11 +21,11 @@ Dark is the default. The off-white theme is chosen with the toggle in the top ba
 
 | Token | Dark | Off-white | Use |
 |---|---|---|---|
-| `bg` | `#0a0b0b` | `#f3f0e8` | Page |
-| `raise` | `#111514` | `#fbfaf6` | Cards, tables, the ticket (`.panel`) |
-| `raise-2` | `#171c1b` | `#ebe7dc` | Hover, neutral chips, avatars |
-| `well` | `#0d100f` | `#f0ede4` | Inset areas: inputs, sub-cards |
-| `line` / `line-2` | `#1f2625` / `#2b3432` | `#e2ddd0` / `#cdc7b8` | Hairline borders; the stronger one for controls |
+| `bg` | `#050606` | `#f3f0e8` | Page |
+| `raise` | `#0c0f0e` | `#fbfaf6` | Cards, tables, the ticket (`.panel`) |
+| `raise-2` | `#151a19` | `#ebe7dc` | Hover, neutral chips, avatars |
+| `well` | `#080a0a` | `#f0ede4` | Inset areas: inputs, sub-cards |
+| `line` / `line-2` | `#1c2321` / `#2a3331` | `#e2ddd0` / `#cdc7b8` | Hairline borders; the stronger one for controls |
 | `fg` … `fg-4` | `#f2f5f4` → `#5b6361` | `#0b201c` → `#98a19c` | Text, from primary to faint |
 | `accent` | `#97fce3` mint | `#0f3933` deep green | Primary button, active tab, AI tag |
 | `ink` | `#0a0b0b` | `#f3f0e8` | Text on the accent |
@@ -33,12 +33,12 @@ Dark is the default. The off-white theme is chosen with the toggle in the top ba
 | `bad` | `#ed7088` | `#cf3f5e` | Lost, refused, breaks |
 | `warn` | `#f5c26b` | `#b0741a` | Open or waiting |
 
-`.block-deep` (the hero, with `.hero-field` for the horizon) stays dark in both themes. It re-points the same variables to light-on-green values, so any component placed inside it works unchanged.
+`.block-deep` (the hero) re-points the same variables to the dark values, so it stays black in the off-white theme and any component inside it works unchanged.
 
 ## Shape and spacing
 
-- Radius: 14px panels, 20px for the hero block, 10px buttons and inputs, 6px tags. Status dots and avatars are circles.
-- Borders are always 1px. No shadows.
+- Radius: 14px panels, 16px for the hero frame, 8px buttons, 6px tags. Status dots and avatars are circles.
+- Panel and control borders are 1.5px in `line-2`; dividers inside a table are 1px in `line`. No shadows.
 - Page width 1240px, 20px gutters. Table rows about 56px; numbers right-aligned.
 
 ## Components
@@ -61,11 +61,10 @@ Only motion that tells the user something:
 |---|---|---|
 | Digits roll | scores, counts | This number just changed |
 | Countdown ticks | next decision, next settle | When the next thing happens |
-| Pulsing dot | live chip, avatar | The chain is live; the agent is deciding now |
 | Steps fill left to right, in order | every decision | The move went through Think, Check, Sign, Execute, Receipt, and where it stopped |
 | Bars grow out of the zero line | score chart | Which moves landed above doing nothing and which below |
 | Brief tint on a row | decision feeds | This decision arrived in the last two minutes |
-| Dot pops in | break meter | A break was just counted |
+| The leash diagram loops | home hero | A move inside the limits executes; one outside is refused |
 | Press and hover | buttons, rows, tabs | This is clickable; the click registered |
 
 Everything respects `prefers-reduced-motion`.

@@ -6,14 +6,14 @@ import { amount, breaksOf, money, type Agent } from "@/data/curators";
 import { AgentAvatar, BreakMeter, KindBadge, Spark } from "./agent";
 import { Flow } from "./motion";
 
-const th = "px-3 py-3 text-[12px] font-normal text-fg-3";
+const th = "label px-3 py-3.5 font-normal";
 
 export function Leaderboard({ agents }: { agents: Agent[] }) {
   return (
     <div className="panel overflow-x-auto">
       <table className="w-full min-w-[820px] text-left text-[14px]">
         <thead>
-          <tr className="border-b border-line">
+          <tr className="border-b-[1.5px] border-line-2">
             <th className={cn(th, "pl-5")}>Agent</th>
             <th className={cn(th, "text-right")}>vs doing nothing</th>
             <th className={cn(th, "text-right")}>Win rate</th>
@@ -57,7 +57,7 @@ export function Leaderboard({ agents }: { agents: Agent[] }) {
                   </td>
                 )}
                 <td className="py-3.5 pl-3 pr-5 text-right">
-                  <Link href={`/agents/${a.c.slug}`} className="press inline-flex h-8 items-center rounded-[8px] bg-accent px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-accent-hi">Deposit</Link>
+                  <Link href={`/agents/${a.c.slug}`} className="press inline-flex h-8 items-center rounded-[8px] bg-accent px-4 text-[13px] font-semibold text-ink transition-colors hover:bg-accent-hi">Deposit</Link>
                 </td>
               </tr>
             );

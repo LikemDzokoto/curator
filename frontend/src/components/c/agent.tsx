@@ -26,7 +26,7 @@ export function AgentAvatar({ c, size = 40, thinking = false, className }: { c: 
       aria-hidden
     >
       {c.short[0]}
-      {thinking && <span className="breathe absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-bg bg-accent" />}
+      {thinking && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-bg bg-accent" />}
     </span>
   );
 }
@@ -50,7 +50,7 @@ export function BreakMeter({ breaks, revoked = false, compact = false }: { break
     <span className="inline-flex items-center gap-2" title="Verified mandate breaks. At 3 the curator is revoked, permanently.">
       <span className="inline-flex gap-1" aria-hidden>
         {Array.from({ length: BREAK_LIMIT }, (_, i) => (
-          <span key={i} className={cn("size-2.5 rounded-full border transition-colors duration-500", i < breaks ? "pop border-bad bg-bad" : "border-line-2 bg-transparent")} />
+          <span key={i} className={cn("size-2.5 rounded-full border transition-colors duration-500", i < breaks ? "border-bad bg-bad" : "border-line-2 bg-transparent")} />
         ))}
       </span>
       {!compact && <span className={cn("text-[12px]", revoked ? "text-bad" : "text-fg-3")}>{revoked ? "revoked" : `${breaks} of ${BREAK_LIMIT} breaks`}</span>}

@@ -1,15 +1,16 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter-tight";
 @import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/archivo/wdth.css";
 
 :root {
   /* Curator, dark (default): flat charcoal surfaces, hairline borders, mint as the one accent. See DESIGN.md. */
-  --bg: #0a0b0b;
-  --raise: #111514;
-  --raise-2: #171c1b;
-  --well: #0d100f;
-  --line: #1f2625;
-  --line-2: #2b3432;
+  --bg: #050606;
+  --raise: #0c0f0e;
+  --raise-2: #151a19;
+  --well: #080a0a;
+  --line: #1c2321;
+  --line-2: #2a3331;
   --fg: #f2f5f4;
   --fg-2: #c5cbc9;
   --fg-3: #8b9492;
@@ -70,7 +71,7 @@
 @theme inline {
   --font-sans: "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
-  --font-display: "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Archivo Variable", "Inter Tight Variable", ui-sans-serif, sans-serif;
 
   --color-bg: var(--bg);
   --color-raise: var(--raise);
@@ -141,56 +142,64 @@
     font-feature-settings: "tnum" 1;
     letter-spacing: -0.01em;
   }
-  /* Headings: the body typeface, semibold. No display face. */
+  /* Headings: heavy, upper case, tight. The one loud thing on a page. */
   .display {
-    font-family: var(--font-sans);
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-stretch: 92%;
+    text-transform: uppercase;
+    letter-spacing: -0.015em;
+    line-height: 1;
   }
   .display em, em.display {
     font-style: normal;
+  }
+  /* Small upper-case label in the number face, for stat cards. */
+  .label {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 16px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fg-3);
   }
   .eyebrow {
     font-size: 12px;
     line-height: 16px;
     color: var(--fg-3);
   }
-  /* Surfaces are solid with a 1px hairline. .glass is kept as a name for floating layers; it is the same surface. */
+  /* Surfaces are solid and opaque, with a firm border. No glass, no gradient edges. */
   .glass, .panel {
     background: var(--raise);
-    border: 1px solid var(--line);
+    border: 1.5px solid var(--line-2);
     border-radius: var(--r-panel);
+    box-shadow: var(--panel-shadow);
   }
-  .panel-hover { transition: border-color 150ms var(--ease), background-color 150ms var(--ease); }
-  .panel-hover:hover { border-color: var(--line-2); }
-  .glass, .panel { box-shadow: var(--panel-shadow); }
-  /* The dark green block: the hero and other feature surfaces. Tokens are re-pointed inside it, so components work unchanged. */
+  .panel-hover { transition: border-color 150ms var(--ease); }
+  .panel-hover:hover { border-color: var(--fg-4); }
+  /* The hero: black in both themes. Tokens are re-pointed inside it, so components work unchanged. */
   .block-deep {
-    --raise: rgb(255 255 255 / 0.06);
-    --raise-2: rgb(255 255 255 / 0.1);
-    --well: rgb(0 0 0 / 0.18);
-    --line: rgb(151 252 227 / 0.14);
-    --line-2: rgb(151 252 227 / 0.26);
-    --fg: #f3f0e8;
-    --fg-2: #cfd9d3;
-    --fg-3: #93a9a1;
-    --fg-4: #6a827a;
+    --bg: #050606;
+    --raise: #0c0f0e;
+    --raise-2: #151a19;
+    --well: #080a0a;
+    --line: #1c2321;
+    --line-2: #2a3331;
+    --fg: #f2f5f4;
+    --fg-2: #c5cbc9;
+    --fg-3: #8b9492;
+    --fg-4: #5b6361;
     --accent: #97fce3;
     --accent-hi: #b9fdec;
-    --accent-tint: rgb(151 252 227 / 0.1);
+    --accent-tint: rgb(151 252 227 / 0.08);
+    --ink: #050606;
     --good: #50d2c1;
-    --bad: #ff8fa5;
+    --bad: #ed7088;
     --warn: #f5c26b;
-    --ink: #0b201c;
-    background: #0f3933;
+    --panel-shadow: none;
+    background: #050606;
     color: var(--fg);
-    border-radius: 20px;
   }
-  .block-deep .panel { box-shadow: none; }
-  /* The home hero: black, lit from below by a green horizon, with the live dither field over it. */
-  .hero-field { background: radial-gradient(120% 95% at 60% 118%, rgb(119 182 148 / 0.42) 0%, rgb(68 114 89 / 0.4) 26%, rgb(15 57 51 / 0.7) 52%, #0a0f0e 82%); }
-  .hero-field .panel { background: rgb(10 24 21 / 0.72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
   .grain {
     background-image: radial-gradient(rgb(245 243 238 / 0.05) 1px, transparent 1px);
     background-size: 22px 22px;
@@ -251,6 +260,18 @@
 .grow-down { transform-origin: top; animation: grow 520ms var(--ease) both; }
 .fill-in { transform-origin: left; animation: fill 360ms var(--ease) both; }
 .fresh { animation: fresh 2.4s ease-out both; }
+/* The leash diagram: one 12s loop. Price drifts; the range follows inside the limits (ok); the price runs; the next
+   move would leave the limits and is refused (no); everything returns. */
+@keyframes leash-price { 0%, 6% { transform: translateX(0); } 20%, 52% { transform: translateX(62px); } 66%, 90% { transform: translateX(212px); } 100% { transform: translateX(0); } }
+@keyframes leash-range { 0%, 24% { transform: translateX(0); } 34%, 92% { transform: translateX(52px); } 100% { transform: translateX(0); } }
+@keyframes leash-ghost { 0%, 66% { opacity: 0; transform: translateX(52px); } 68% { opacity: 1; transform: translateX(52px); } 76% { transform: translateX(196px); } 78% { transform: translateX(190px); } 80% { transform: translateX(200px); } 82%, 88% { opacity: 1; transform: translateX(196px); } 92%, 100% { opacity: 0; transform: translateX(196px); } }
+@keyframes leash-ok { 0%, 34% { opacity: 0; } 38%, 58% { opacity: 1; } 62%, 100% { opacity: 0; } }
+@keyframes leash-no { 0%, 76% { opacity: 0; } 80%, 92% { opacity: 1; } 96%, 100% { opacity: 0; } }
+.leash-price { animation: leash-price 12s var(--ease) infinite; }
+.leash-range { animation: leash-range 12s var(--ease) infinite; }
+.leash-ghost { opacity: 0; animation: leash-ghost 12s var(--ease) infinite; }
+.leash-ok { opacity: 0; animation: leash-ok 12s linear infinite; }
+.leash-no { opacity: 0; animation: leash-no 12s linear infinite; }
 .tick-in { animation: tick-in 380ms var(--ease) both; }
 .tick-out { animation: tick-out 200ms ease-in both; }
 .ping { transform-box: fill-box; transform-origin: center; animation: ping 1.8s var(--ease) infinite; }
@@ -261,7 +282,7 @@
 .rise { animation: rise 600ms var(--ease) both; }
 .pop { animation: pop 380ms var(--ease) both; }
 .shake { animation: shake 280ms ease-in-out 2; }
-.live-dot { animation: pulse-dot 2s ease-in-out infinite; }
+.live-dot { }
 .flow { stroke-dasharray: 4 8; animation: dash 900ms linear infinite; }
 .skeleton {
   background: linear-gradient(90deg, var(--raise) 0, var(--raise-2) 50%, var(--raise) 100%);
